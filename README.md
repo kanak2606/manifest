@@ -1,5 +1,7 @@
 # Manifest — Local-First Second Brain, PKM & MCP Productivity Engine
 
+[![M8ven Score](https://m8ven.ai/badge/mcp/kanak2606-manifest-8y77wc?v=72a533e8bea6d1eb58058454facdcdff)](https://m8ven.ai/mcp/kanak2606-manifest-8y77wc?s=readme)
+
 A **self-hosted, local-first, privacy-first** Personal Knowledge Management (**PKM**) and productivity workspace built on **FastAPI** and zero-config **SQLite (WAL + FTS5)** with a built-in **Model Context Protocol (MCP) server** for AI agents — no Docker or Node.js runtime required.
 
 Runs on **Windows**, **Linux**, and **Android / Termux** with a real-time `/display` **kiosk dashboard** for **NiKiosk**.
