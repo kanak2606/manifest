@@ -10,13 +10,16 @@ $CacheFile = Join-Path $PSScriptRoot "..\.tablet_ip"
 $SshConfigFile = Join-Path $env:USERPROFILE ".ssh\config"
 
 function Get-LaptopAdapter {
-    $adapter = Get-NetIPAddress -AddressFamily IPv4 | Where-Object {
+    $adapters = Get-NetIPAddress -AddressFamily IPv4 | Where-Object {
         $_.InterfaceAlias -notmatch "vEthernet|WSL|Virtual|Loopback|Pseudo|Bluetooth" -and
         $_.IPAddress -notmatch "^169\.254\." -and
         $_.IPAddress -notmatch "^127\."
-    } | Select-Object -First 1
+    }
 
-    return $adapter
+    $preferred = $adapters | Where-Object { $_.InterfaceAlias -match "^(Wi-Fi|WLAN|Ethernet)" } | Select-Object -First 1
+    if ($preferred) { return $preferred }
+
+    return ($adapters | Select-Object -First 1)
 }
 
 function Test-TcpPort {
