@@ -294,6 +294,7 @@ def spa_fallback(full_path: str, request: Request):
             content=templated,
             headers={"Cache-Control": "no-cache, no-store, must-revalidate", "Pragma": "no-cache", "Expires": "0"}
         )
+    index_file = os.path.join(STATIC_DIR, "index.html")
     if os.path.exists(index_file):
         return FileResponse(
             index_file,

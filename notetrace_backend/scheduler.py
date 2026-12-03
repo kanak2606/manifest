@@ -3,7 +3,7 @@ import logging
 from datetime import datetime, timezone
 from typing import Optional
 
-from .database import execute, query_all
+from .database import execute, query_all, query_one
 from .notes_logic import purge_expired_trash
 from .utils.reminders import due_occurrence
 from .events import notify_update
@@ -41,7 +41,7 @@ async def scheduler_tick():
     try:
         purge_expired_trash()
     except Exception as e:
-        logger.warn(f"[scheduler] Trash purge error: {e}")
+        logger.warning(f"[scheduler] Trash purge error: {e}")
 
 async def scheduler_loop():
     logger.info("[scheduler] Background scheduler started")

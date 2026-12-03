@@ -218,5 +218,117 @@ class TestPomodoroAssignFeature(unittest.TestCase):
         hist_res = self.client.get("/api/focus/history", headers=self.headers)
         self.assertEqual(len(hist_res.json()["history"]), 0)
 
+    def test_complete_already_completed_session_returns_409(self):
+        """A second device/tab attempting to complete an already-completed session gets 409 Conflict."""
+        start_res = self.client.post("/api/focus/start", json={"duration_min": 25}, headers=self.headers)
+        sess_id = start_res.json()["session"]["id"]
+
+        first = self.client.post("/api/focus/complete", json={"session_id": sess_id, "actual_sec": 1500}, headers=self.headers)
+        self.assertEqual(first.status_code, 200)
+        first_completed_at = first.json()["session"]["completed_at"]
+
+        second = self.client.post("/api/focus/complete", json={"session_id": sess_id, "actual_sec": 1500}, headers=self.headers)
+        self.assertEqual(second.status_code, 409)
+
+        hist = self.client.get("/api/focus/history", headers=self.headers).json()["history"]
+        self.assertEqual(hist[0]["completed_at"], first_completed_at)
+
+    def test_atomic_advance_prevents_multi_device_clobber_and_preserves_task(self):
+        """Atomic /api/focus/advance lets only one device transition and preserves the active task."""
+        n_res = self.client.post("/api/notes", json={"title": "Coin Project", "kind": "checklist"}, headers=self.headers)
+        note_id = n_res.json()["id"]
+        item_uuid = self.client.post(f"/api/notes/{note_id}/items", json={"text": "Making the Coin Stacks"}, headers=self.headers).json()["items"][0]["uuid"]
+
+        start_res = self.client.post("/api/focus/start", json={
+            "session_type": "focus",
+            "duration_min": 25,
+            "note_id": note_id,
+            "item_uuid": item_uuid,
+            "notes": "Making the Coin Stacks",
+            "reset_cycle": True,
+        }, headers=self.headers)
+        self.assertEqual(start_res.status_code, 200)
+        sess_id = start_res.json()["session"]["id"]
+
+        # Too early -> does not advance
+        early = self.client.post("/api/focus/advance", json={"session_id": sess_id}, headers=self.headers)
+        self.assertEqual(early.status_code, 200)
+        self.assertFalse(early.json()["advanced"])
+        self.assertTrue(early.json()["too_early"])
+
+        # Simulate expiration on server
+        execute("UPDATE focus_sessions SET target_end_at = '2020-01-01T00:00:00+00:00' WHERE id = ?", (sess_id,))
+
+        # Device 1 advances
+        adv1 = self.client.post("/api/focus/advance", json={
+            "session_id": sess_id,
+            "focus_min": 25,
+            "break1_min": 5,
+            "break2_min": 15,
+            "long_break_interval": 4,
+        }, headers=self.headers)
+        self.assertEqual(adv1.status_code, 200)
+        d1 = adv1.json()
+        self.assertTrue(d1["advanced"])
+        self.assertEqual(d1["next_type"], "short_break")
+        self.assertEqual(d1["session"]["note_id"], note_id)
+        self.assertEqual(d1["session"]["item_uuid"], item_uuid)
+        self.assertEqual(d1["session"]["notes"], "Making the Coin Stacks")
+        next_sess_id = d1["session"]["id"]
+
+        # Device 2 wakes up late and tries to advance the SAME old session_id -> must NOT clobber next_sess_id!
+        adv2 = self.client.post("/api/focus/advance", json={
+            "session_id": sess_id,
+            "focus_min": 25,
+            "break1_min": 5,
+            "break2_min": 15,
+            "long_break_interval": 4,
+        }, headers=self.headers)
+        self.assertEqual(adv2.status_code, 200)
+        d2 = adv2.json()
+        self.assertFalse(d2["advanced"])
+        self.assertTrue(d2["already_handled"])
+        self.assertEqual(d2["session"]["id"], next_sess_id)
+        self.assertEqual(d2["session"]["item_uuid"], item_uuid)
+
+    def test_selected_target_sync_and_historical_assign_isolation(self):
+        """PUT /api/focus/target syncs across devices; assigning past history does not clobber selected_target."""
+        n_res = self.client.post("/api/notes", json={"title": "Work", "kind": "checklist"}, headers=self.headers)
+        note_id = n_res.json()["id"]
+        i1 = self.client.post(f"/api/notes/{note_id}/items", json={"text": "Current Task"}, headers=self.headers).json()["items"][0]["uuid"]
+        i2 = self.client.post(f"/api/notes/{note_id}/items", json={"text": "Old Task"}, headers=self.headers).json()["items"][1]["uuid"]
+
+        # Create a completed historical session
+        s_old = self.client.post("/api/focus/start", json={"duration_min": 10}, headers=self.headers).json()["session"]["id"]
+        self.client.post("/api/focus/complete", json={"session_id": s_old, "actual_sec": 600}, headers=self.headers)
+
+        # Select Current Task while idle
+        t_res = self.client.put("/api/focus/target", json={
+            "note_id": note_id,
+            "item_uuid": i1,
+            "text": "Current Task",
+            "note_title": "Work",
+            "type": "task",
+        }, headers=self.headers)
+        self.assertEqual(t_res.status_code, 200)
+
+        active_res = self.client.get("/api/focus/active", headers=self.headers).json()
+        self.assertEqual(active_res["selected_target"]["item_uuid"], i1)
+
+        # Assign old completed session to Old Task -> selected_target must remain Current Task
+        self.client.post("/api/focus/assign", json={
+            "session_id": s_old,
+            "note_id": note_id,
+            "item_uuid": i2,
+            "notes": "Old Task",
+        }, headers=self.headers)
+        active_after = self.client.get("/api/focus/active", headers=self.headers).json()
+        self.assertEqual(active_after["selected_target"]["item_uuid"], i1)
+
+        # Clear target
+        self.client.put("/api/focus/target", json={"clear": True, "reset_cycle": True}, headers=self.headers)
+        active_cleared = self.client.get("/api/focus/active", headers=self.headers).json()
+        self.assertIsNone(active_cleared["selected_target"])
+
 if __name__ == "__main__":
     unittest.main()

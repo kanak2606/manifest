@@ -326,7 +326,7 @@ def create_habit(req: CreateHabitRequest, user: Dict[str, Any] = Depends(require
         (uid, req.title, req.icon or "⚡", req.color or "#10b981", req.kind or "preset_choice",
          json.dumps(req.options or []), req.unit, req.target_count or 1, next_pos)
     )
-    notify_update(uid, "habits")
+    notify_update("habits_updated", {"user_id": uid})
     return {"ok": True, "id": hid}
 
 @router.put("/reorder")
@@ -339,7 +339,7 @@ def reorder_habits(req: ReorderHabitsRequest, user: Dict[str, Any] = Depends(req
                 "UPDATE habits SET position = ?, updated_at = datetime('now') WHERE id = ? AND user_id = ?",
                 (pos, hid, uid)
             )
-    notify_update(uid, "habits")
+    notify_update("habits_updated", {"user_id": uid})
     return {"ok": True, "ordered_ids": req.habit_ids}
 
 @router.put("/{habit_id}")
@@ -380,7 +380,7 @@ def update_habit(habit_id: int, req: UpdateHabitRequest, user: Dict[str, Any] = 
         updates.append("updated_at = datetime('now')")
         params.extend([habit_id, uid])
         execute(f"UPDATE habits SET {', '.join(updates)} WHERE id = ? AND user_id = ?", tuple(params))
-        notify_update(uid, "habits")
+        notify_update("habits_updated", {"user_id": uid})
 
     return {"ok": True}
 
@@ -388,7 +388,7 @@ def update_habit(habit_id: int, req: UpdateHabitRequest, user: Dict[str, Any] = 
 def delete_habit(habit_id: int, user: Dict[str, Any] = Depends(require_auth)):
     uid = get_uid(user)
     execute("UPDATE habits SET archived = 1, updated_at = datetime('now') WHERE id = ? AND user_id = ?", (habit_id, uid))
-    notify_update(uid, "habits")
+    notify_update("habits_updated", {"user_id": uid})
     return {"ok": True}
 
 @router.post("/{habit_id}/options")
@@ -410,7 +410,7 @@ def add_habit_option(habit_id: int, req: AddOptionRequest, user: Dict[str, Any] 
             "UPDATE habits SET options_json = ?, updated_at = datetime('now') WHERE id = ? AND user_id = ?",
             (json.dumps(opts), habit_id, uid)
         )
-        notify_update(uid, "habits")
+        notify_update("habits_updated", {"user_id": uid})
 
     return {"ok": True, "options": opts}
 
@@ -442,14 +442,14 @@ def remove_habit_option(
         "UPDATE habits SET options_json = ?, updated_at = datetime('now') WHERE id = ? AND user_id = ?",
         (json.dumps(new_opts), habit_id, uid)
     )
-    notify_update(uid, "habits")
+    notify_update("habits_updated", {"user_id": uid})
     return {"ok": True, "options": new_opts}
 
 @router.delete("/{habit_id}/logs/{log_id}")
 def delete_habit_log(habit_id: int, log_id: int, user: Dict[str, Any] = Depends(require_auth)):
     uid = get_uid(user)
     execute("DELETE FROM habit_logs WHERE id = ? AND habit_id = ? AND user_id = ?", (log_id, habit_id, uid))
-    notify_update(uid, "habits")
+    notify_update("habits_updated", {"user_id": uid})
     return {"ok": True}
 
 @router.post("/{habit_id}/log")
@@ -498,7 +498,7 @@ def log_habit(habit_id: int, req: LogHabitRequest, user: Dict[str, Any] = Depend
             (uid, req.numeric_value, req.notes)
         )
 
-    notify_update(uid, "habits")
+    notify_update("habits_updated", {"user_id": uid})
     return {"ok": True, "id": log_id, "date": log_date, "status": req.status, "timestamp": now_str}
 
 @router.get("/weight-history")
@@ -607,5 +607,5 @@ def log_weight(req: WeightLogRequest, user: Dict[str, Any] = Depends(require_aut
                 (weight_habit["id"], uid, today_date, req.value, req.notes)
             )
 
-    notify_update(uid, "habits")
+    notify_update("habits_updated", {"user_id": uid})
     return {"ok": True, "id": mid, "value": req.value, "unit": req.unit}

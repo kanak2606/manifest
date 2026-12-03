@@ -163,7 +163,7 @@ def kiosk_habit_toggle(req: KioskHabitToggle):
            updated_at = datetime('now')""",
         (req.habit_id, target_uid, today_str, req.status)
     )
-    notify_update(target_uid, "habits")
+    notify_update("habits_updated", {"user_id": target_uid})
     return {"ok": True}
 
 @router.get("/api/display/stream")
