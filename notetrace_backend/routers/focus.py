@@ -22,6 +22,9 @@ def parse_iso(ts_str: str) -> datetime:
 def _target_config_key(uid: int) -> str:
     return f"focus_selected_target_{uid}"
 
+def _preset_config_key(uid: int) -> str:
+    return f"focus_selected_preset_{uid}"
+
 def _cycle_config_key(uid: int) -> str:
     return f"focus_cycle_count_{uid}"
 
@@ -75,6 +78,31 @@ def _set_cycle_count(uid: int, count: int) -> int:
     )
     return val
 
+def _get_selected_preset(uid: int) -> Optional[Dict[str, Any]]:
+    row = query_one("SELECT value FROM app_config WHERE key = ?", (_preset_config_key(uid),))
+    if not row or not row.get("value"):
+        return None
+    try:
+        data = json.loads(row["value"])
+        if isinstance(data, dict) and data.get("preset_key"):
+            return data
+    except Exception:
+        pass
+    return None
+
+def _set_selected_preset(uid: int, preset_key: str, session_type: str, duration_min: int) -> Dict[str, Any]:
+    clean = {
+        "preset_key": str(preset_key or "focus"),
+        "session_type": str(session_type or "focus"),
+        "duration_min": max(1, min(180, int(duration_min or 25))),
+    }
+    execute(
+        """INSERT INTO app_config (key, value) VALUES (?, ?)
+           ON CONFLICT(key) DO UPDATE SET value = excluded.value""",
+        (_preset_config_key(uid), json.dumps(clean)),
+    )
+    return clean
+
 def _hydrate_session(session_id: int) -> Optional[Dict[str, Any]]:
     return query_one(
         """SELECT fs.*, n.title as note_title, n.color as note_color, ci.text as item_text, ci.checked as item_checked
@@ -125,10 +153,16 @@ def _query_active_session(uid: int) -> Optional[Dict[str, Any]]:
 class StartFocusRequest(BaseModel):
     session_type: str = "focus"  # 'focus', 'short_break', 'long_break'
     duration_min: int = 25
+    preset_key: Optional[str] = None
     note_id: Optional[int] = None
     item_uuid: Optional[str] = None
     notes: Optional[str] = None
     reset_cycle: bool = False
+
+class FocusPresetRequest(BaseModel):
+    preset_key: str = "focus"  # 'focus', 'deep', 'break1', 'break2', 'custom'
+    session_type: str = "focus"
+    duration_min: int = 25
 
 class FocusTargetRequest(BaseModel):
     note_id: Optional[int] = None
@@ -168,11 +202,13 @@ def get_active_focus_session(user: Dict[str, Any] = Depends(require_auth)):
     row = _query_active_session(uid)
     cycle_count = _get_cycle_count(uid)
     selected_target = _get_selected_target(uid)
+    selected_preset = _get_selected_preset(uid)
     if not row:
         return {
             "active": False,
             "session": None,
             "selected_target": selected_target,
+            "selected_preset": selected_preset,
             "cycle_count": cycle_count,
         }
 
@@ -181,8 +217,21 @@ def get_active_focus_session(user: Dict[str, Any] = Depends(require_auth)):
         "active": True,
         "session": row,
         "selected_target": session_target or selected_target,
+        "selected_preset": selected_preset,
         "cycle_count": cycle_count,
     }
+
+@router.put("/preset")
+@router.post("/preset")
+def set_focus_preset(req: FocusPresetRequest, user: Dict[str, Any] = Depends(require_auth)):
+    uid = get_uid(user)
+    with transaction():
+        saved = _set_selected_preset(uid, req.preset_key, req.session_type, req.duration_min)
+    notify_update("focus_updated", {
+        "action": "preset_updated",
+        "selected_preset": saved,
+    })
+    return {"ok": True, "selected_preset": saved}
 
 @router.put("/target")
 @router.post("/target")
@@ -258,6 +307,10 @@ def start_focus_session(req: StartFocusRequest, user: Dict[str, Any] = Depends(r
             selected_target = _set_selected_target(uid, session_target)
         else:
             selected_target = _get_selected_target(uid)
+        if req.preset_key:
+            selected_preset = _set_selected_preset(uid, req.preset_key, req.session_type, dur)
+        else:
+            selected_preset = _get_selected_preset(uid)
         cycle_count = _set_cycle_count(uid, 0) if req.reset_cycle else _get_cycle_count(uid)
 
     notify_update("focus_updated", {
@@ -266,6 +319,7 @@ def start_focus_session(req: StartFocusRequest, user: Dict[str, Any] = Depends(r
         "note_id": req.note_id,
         "session": new_session,
         "selected_target": selected_target,
+        "selected_preset": selected_preset,
         "cycle_count": cycle_count,
     })
 
@@ -273,6 +327,7 @@ def start_focus_session(req: StartFocusRequest, user: Dict[str, Any] = Depends(r
         "active": True,
         "session": new_session,
         "selected_target": selected_target,
+        "selected_preset": selected_preset,
         "cycle_count": cycle_count,
     }
 

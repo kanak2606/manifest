@@ -330,5 +330,47 @@ class TestPomodoroAssignFeature(unittest.TestCase):
         active_cleared = self.client.get("/api/focus/active", headers=self.headers).json()
         self.assertIsNone(active_cleared["selected_target"])
 
+    def test_selected_preset_persists_and_survives_autocycle(self):
+        """PUT /api/focus/preset persists Deep/Focus selection and stays intact across break transitions."""
+        p_res = self.client.put("/api/focus/preset", json={
+            "preset_key": "deep",
+            "session_type": "focus",
+            "duration_min": 50,
+        }, headers=self.headers)
+        self.assertEqual(p_res.status_code, 200)
+        self.assertEqual(p_res.json()["selected_preset"]["preset_key"], "deep")
+        self.assertEqual(p_res.json()["selected_preset"]["duration_min"], 50)
+
+        active = self.client.get("/api/focus/active", headers=self.headers).json()
+        self.assertEqual(active["selected_preset"]["preset_key"], "deep")
+        self.assertEqual(active["selected_preset"]["duration_min"], 50)
+
+        # Start a Deep 50m session
+        start_res = self.client.post("/api/focus/start", json={
+            "session_type": "focus",
+            "duration_min": 50,
+            "preset_key": "deep",
+            "notes": "Deep work task",
+            "reset_cycle": True,
+        }, headers=self.headers)
+        self.assertEqual(start_res.status_code, 200)
+        sess_id = start_res.json()["session"]["id"]
+
+        # Advance to break: selected_preset must still remain 'deep' (50m)
+        execute("UPDATE focus_sessions SET target_end_at = '2020-01-01T00:00:00+00:00' WHERE id = ?", (sess_id,))
+        adv = self.client.post("/api/focus/advance", json={
+            "session_id": sess_id,
+            "focus_min": 50,
+            "break1_min": 5,
+            "break2_min": 15,
+            "long_break_interval": 4,
+        }, headers=self.headers)
+        self.assertEqual(adv.status_code, 200)
+        self.assertEqual(adv.json()["next_type"], "short_break")
+
+        after = self.client.get("/api/focus/active", headers=self.headers).json()
+        self.assertEqual(after["selected_preset"]["preset_key"], "deep")
+        self.assertEqual(after["selected_preset"]["duration_min"], 50)
+
 if __name__ == "__main__":
     unittest.main()
