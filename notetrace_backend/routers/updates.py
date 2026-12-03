@@ -4,7 +4,7 @@ from ..auth import require_admin
 
 router = APIRouter(prefix="/api/updates", tags=["updates"])
 
-APP_VERSION = "1.1.2"
+APP_VERSION = "1.4.1"
 
 @router.get("/check")
 def check_updates(admin: Dict[str, Any] = Depends(require_admin)):
