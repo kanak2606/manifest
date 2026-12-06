@@ -323,6 +323,56 @@ class TestAgyRouter(unittest.TestCase):
                     self.assertEqual(pin.status_code, 200)
                     self.assertEqual(pin.json()["activeAccount"]["mode"], "manual")
                     self.assertEqual(pin.json()["activeAccount"]["percentLeft"], 72.0)
+                    self.assertFalse(pin.json()["activeAccount"]["hasFiveHour"])
+
+                    # Switch to Pro account with 5-hour + 7-day windows
+                    ws3 = tmp_profiles / "pro_acct@gmail.com"
+                    ws3.mkdir()
+                    def fake_check_with_pro(ws, cid, csec, debug=False):
+                        if ws.name == "pro_acct@gmail.com":
+                            return {
+                                "workspace": ws.name,
+                                "email": ws.name,
+                                "tier": "Google AI Pro",
+                                "isPaid": True,
+                                "credits": 100,
+                                "quotas": [
+                                    {
+                                        "group": "Gemini Models",
+                                        "bucketId": "gemini-weekly",
+                                        "window": "Weekly limit",
+                                        "remainingFraction": 0.90,
+                                        "percentLeft": 90.0,
+                                        "resetIn": "5d 1h",
+                                        "resetAt": "Fri, 11 Dec 05:00 PM",
+                                        "resetTime": "2026-12-11T11:30:00Z",
+                                        "description": "",
+                                    },
+                                    {
+                                        "group": "Gemini Models",
+                                        "bucketId": "gemini-5h",
+                                        "window": "5-hour limit",
+                                        "remainingFraction": 0.72,
+                                        "percentLeft": 72.0,
+                                        "resetIn": "3h 20m",
+                                        "resetAt": "Sun, 06 Dec 11:40 PM",
+                                        "resetTime": "2026-12-06T18:10:00Z",
+                                        "description": "",
+                                    },
+                                ],
+                            }
+                        return fake_check(ws, cid, csec, debug)
+
+                    with patch.object(mod, "check_workspace_quota", side_effect=fake_check_with_pro):
+                        # First poll registers pro_acct at 90% / 72%
+                        self.client.get("/api/agy/quota", headers=headers)
+                        pin_pro = self.client.post("/api/agy/active", json={"workspace": "pro_acct@gmail.com"}, headers=headers)
+                        self.assertEqual(pin_pro.status_code, 200)
+                        pro_act = pin_pro.json()["activeAccount"]
+                        self.assertTrue(pro_act["hasFiveHour"])
+                        self.assertEqual(pro_act["sevenDayLeft"], 90.0)
+                        self.assertEqual(pro_act["fiveHourLeft"], 72.0)
+                        self.assertEqual(pro_act["fiveHourUsed"], 28.0)
             finally:
                 mod.PROFILES_ROOT = orig_root
                 mod.CLIENT_CACHE_PATH = orig_cache

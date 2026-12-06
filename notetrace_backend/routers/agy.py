@@ -90,16 +90,79 @@ def _pick_display_quota(acct: Dict[str, Any], prefer_bucket: Optional[str] = Non
     return quotas[0]
 
 
+def _pick_5h_quota(acct: Dict[str, Any], prefer_q: Optional[Dict[str, Any]] = None) -> Optional[Dict[str, Any]]:
+    quotas = acct.get("quotas") or []
+    short = [q for q in quotas if not _is_weekly_quota(q)]
+    if not short:
+        return None
+    if prefer_q and not _is_weekly_quota(prefer_q):
+        return prefer_q
+    # Prefer matching model family to weekly pool or whichever 5h pool has consumption
+    if prefer_q:
+        p_grp = (prefer_q.get("group") or "").lower()
+        p_bid = (prefer_q.get("bucketId") or "").lower()
+        for sq in short:
+            sg = (sq.get("group") or "").lower()
+            sb = (sq.get("bucketId") or "").lower()
+            if ("gemini" in p_grp or "gemini" in p_bid) and ("gemini" in sg or "gemini" in sb):
+                return sq
+            if ("claude" in p_grp or "claude" in p_bid or "gpt" in p_grp) and ("claude" in sg or "gpt" in sg or "claude" in sb):
+                return sq
+    consumed = [sq for sq in short if float(sq.get("percentLeft") or 100.0) < 100.0]
+    if consumed:
+        return min(consumed, key=lambda q: float(q.get("percentLeft") or 100.0))
+    return short[0]
+
+
+def _pick_weekly_quota_for_active(acct: Dict[str, Any], prefer_q: Optional[Dict[str, Any]] = None) -> Optional[Dict[str, Any]]:
+    if prefer_q and _is_weekly_quota(prefer_q):
+        return prefer_q
+    weekly = [q for q in (acct.get("quotas") or []) if _is_weekly_quota(q)]
+    if not weekly:
+        return None
+    if prefer_q:
+        p_grp = (prefer_q.get("group") or "").lower()
+        p_bid = (prefer_q.get("bucketId") or "").lower()
+        for wq in weekly:
+            wg = (wq.get("group") or "").lower()
+            wb = (wq.get("bucketId") or "").lower()
+            if ("gemini" in p_grp or "gemini" in p_bid) and ("gemini" in wg or "gemini" in wb):
+                return wq
+            if ("claude" in p_grp or "claude" in p_bid or "gpt" in p_grp) and ("claude" in wg or "gpt" in wg or "claude" in wb):
+                return wq
+    non_zero = [wq for wq in weekly if float(wq.get("percentLeft") or 0.0) > 0.0]
+    if non_zero:
+        return min(non_zero, key=lambda q: float(q.get("percentLeft") or 0.0))
+    return weekly[0]
+
+
 def _build_active_record(acct: Dict[str, Any], q: Optional[Dict[str, Any]], mode: str, detected_at: str) -> Dict[str, Any]:
-    pct = round(float(q.get("percentLeft") or 0.0), 1) if q else 0.0
+    q_7d = _pick_weekly_quota_for_active(acct, q) or q
+    q_5h = _pick_5h_quota(acct, q)
+    pct_7d = round(float(q_7d.get("percentLeft") or 0.0), 1) if q_7d else 0.0
+    used_7d = round(max(0.0, min(100.0, 100.0 - pct_7d)), 1)
+    has_5h = q_5h is not None
+    pct_5h_left = round(float(q_5h.get("percentLeft") or 0.0), 1) if q_5h else None
+    pct_5h_used = round(max(0.0, min(100.0, 100.0 - pct_5h_left)), 1) if pct_5h_left is not None else None
+
     return {
         "workspace": acct.get("workspace"),
         "email": acct.get("email") or acct.get("workspace"),
         "tier": acct.get("tier") or "Free",
-        "bucketId": q.get("bucketId") if q else None,
-        "poolGroup": q.get("group") if q else None,
-        "window": q.get("window") if q else None,
-        "percentLeft": pct,
+        "bucketId": q_7d.get("bucketId") if q_7d else (q.get("bucketId") if q else None),
+        "poolGroup": q_7d.get("group") if q_7d else (q.get("group") if q else None),
+        "window": q_7d.get("window") if q_7d else (q.get("window") if q else None),
+        "percentLeft": pct_7d,
+        "sevenDayLeft": pct_7d,
+        "sevenDayUsed": used_7d,
+        "sevenDayResetIn": q_7d.get("resetIn") if q_7d else None,
+        "sevenDayResetAt": q_7d.get("resetAt") if q_7d else None,
+        "hasFiveHour": has_5h,
+        "fiveHourLeft": pct_5h_left,
+        "fiveHourUsed": pct_5h_used,
+        "fiveHourGroup": q_5h.get("group") if q_5h else None,
+        "fiveHourResetIn": q_5h.get("resetIn") if q_5h else None,
+        "fiveHourResetAt": q_5h.get("resetAt") if q_5h else None,
         "mode": mode,
         "detectedAt": detected_at,
     }
@@ -226,10 +289,20 @@ def _update_and_get_active_account(accounts: List[Dict[str, Any]]) -> Optional[D
                 if new_active:
                     break
 
+    new_quotas: Dict[str, Any] = {
+        ws: {
+            "workspace": ws,
+            "email": acct.get("email") or ws,
+            "tier": acct.get("tier") or "Free",
+            "quotas": acct.get("quotas") or [],
+        }
+        for ws, acct in valid_by_ws.items()
+    }
+
     with transaction() as conn:
         conn.execute(
             "INSERT OR REPLACE INTO app_config (key, value) VALUES ('agy_active_tracker', ?)",
-            (json.dumps({"lastPools": new_pools, "active": new_active}),),
+            (json.dumps({"lastPools": new_pools, "lastQuotas": new_quotas, "active": new_active}),),
         )
     return new_active
 
@@ -1205,31 +1278,51 @@ def set_active_agy_account(
         return {"ok": True, "activeAccount": None}
 
     ws = req.workspace.strip()
-    last_pools = state.get("lastPools") or {}
-    ws_pools = last_pools.get(ws) or {}
-    bucket_id = req.bucket_id
-    pct_left = None
-    if bucket_id and bucket_id in ws_pools:
-        pct_left = float(ws_pools[bucket_id])
-    elif ws_pools:
-        weekly_candidates = [(bid, float(pct)) for bid, pct in ws_pools.items() if "weekly" in bid.lower()]
-        pool_list = weekly_candidates or [(bid, float(pct)) for bid, pct in ws_pools.items()]
-        non_zero = [(b, p) for b, p in pool_list if p > 0.0]
-        chosen = non_zero[0] if non_zero else pool_list[0]
-        bucket_id, pct_left = chosen
-
+    last_quotas = state.get("lastQuotas") or {}
+    cached_acct = last_quotas.get(ws)
     now_iso = datetime.now(timezone.utc).isoformat()
-    active_rec = {
-        "workspace": ws,
-        "email": ws,
-        "tier": "",
-        "bucketId": bucket_id,
-        "poolGroup": None,
-        "window": None,
-        "percentLeft": round(pct_left, 1) if pct_left is not None else 0.0,
-        "mode": "manual",
-        "detectedAt": now_iso,
-    }
+
+    if cached_acct:
+        pref_q = None
+        if req.bucket_id:
+            for q in cached_acct.get("quotas") or []:
+                if q.get("bucketId") == req.bucket_id:
+                    pref_q = q
+                    break
+        if pref_q is None:
+            pref_q = _pick_display_quota(cached_acct)
+        active_rec = _build_active_record(cached_acct, pref_q, "manual", now_iso)
+    else:
+        last_pools = state.get("lastPools") or {}
+        ws_pools = last_pools.get(ws) or {}
+        bucket_id = req.bucket_id
+        pct_left = None
+        if bucket_id and bucket_id in ws_pools:
+            pct_left = float(ws_pools[bucket_id])
+        elif ws_pools:
+            weekly_candidates = [(bid, float(pct)) for bid, pct in ws_pools.items() if "weekly" in bid.lower()]
+            pool_list = weekly_candidates or [(bid, float(pct)) for bid, pct in ws_pools.items()]
+            non_zero = [(b, p) for b, p in pool_list if p > 0.0]
+            chosen = non_zero[0] if non_zero else pool_list[0]
+            bucket_id, pct_left = chosen
+
+        p_val = round(pct_left, 1) if pct_left is not None else 0.0
+        active_rec = {
+            "workspace": ws,
+            "email": ws,
+            "tier": "",
+            "bucketId": bucket_id,
+            "poolGroup": None,
+            "window": None,
+            "percentLeft": p_val,
+            "sevenDayLeft": p_val,
+            "sevenDayUsed": round(100.0 - p_val, 1),
+            "hasFiveHour": False,
+            "fiveHourLeft": None,
+            "fiveHourUsed": None,
+            "mode": "manual",
+            "detectedAt": now_iso,
+        }
     state["active"] = active_rec
     with transaction() as conn:
         conn.execute(
