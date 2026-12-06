@@ -1,0 +1,297 @@
+<template>
+  <style>
+    @font-face {
+      font-family: "Inter";
+      font-style: normal;
+      font-weight: 300 900;
+      src: url("assets/fonts/inter-latin.woff2") format("woff2");
+    }
+    *, *::before, *::after { box-sizing: border-box; }
+    #root {
+      position: absolute;
+      inset: 0;
+      overflow: hidden;
+      background: var(--color-ground, #0A0B0F);
+      color: var(--color-ink, #F5F7FA);
+      font-family: var(--font-display, "Inter"), Inter, sans-serif;
+    }
+    .s3-bg {
+      position: absolute;
+      inset: 0;
+      background:
+        radial-gradient(circle 540px at 50% 54%, rgba(0, 131, 143, 0.22) 0%, rgba(10, 11, 15, 0) 75%),
+        radial-gradient(ellipse 60% 35% at 50% 0%, rgba(37, 185, 196, 0.10) 0%, rgba(10, 11, 15, 0) 70%);
+      pointer-events: none;
+    }
+    .s3-stage {
+      position: absolute;
+      inset: 0;
+    }
+    .s3-headline {
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 72px;
+      text-align: center;
+      font-size: 68px;
+      font-weight: 900;
+      letter-spacing: -0.04em;
+      color: #F5F7FA;
+      z-index: 6;
+      margin: 0;
+    }
+    .s3-headline span {
+      color: #25B9C4;
+    }
+    .s3-orbit-center {
+      position: absolute;
+      left: 50%;
+      top: 56%;
+      width: 0;
+      height: 0;
+    }
+    .s3-ring {
+      position: absolute;
+      left: 0;
+      top: 0;
+      border-radius: 50%;
+      border: 1.5px solid rgba(37, 185, 196, 0.30);
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+    }
+    #s3-ring-1 { width: 420px; height: 420px; }
+    #s3-ring-2 { width: 620px; height: 620px; border-color: rgba(225, 243, 251, 0.16); }
+    #s3-ring-3 { width: 820px; height: 820px; border-color: rgba(0, 196, 122, 0.14); }
+    .s3-nucleus {
+      position: absolute;
+      left: 0;
+      top: 0;
+      width: 176px;
+      height: 176px;
+      margin-left: -88px;
+      margin-top: -88px;
+      border-radius: 42px;
+      background: #11161E;
+      border: 2px solid rgba(37, 185, 196, 0.65);
+      box-shadow: 0 24px 70px rgba(0, 0, 0, 0.7), 0 0 60px rgba(37, 185, 196, 0.22);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 5;
+    }
+    .s3-nucleus img {
+      width: 118px;
+      height: 118px;
+      border-radius: 26px;
+      display: block;
+    }
+    .s3-arm {
+      position: absolute;
+      left: 0;
+      top: 0;
+      width: 0;
+      height: 0;
+      z-index: 4;
+    }
+    .s3-anchor {
+      position: absolute;
+      left: var(--r);
+      top: 0;
+      width: 0;
+      height: 0;
+    }
+    .s3-pill {
+      position: absolute;
+      width: 248px;
+      height: 76px;
+      margin-left: -124px;
+      margin-top: -38px;
+      border-radius: 999px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      font-size: 32px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+    }
+    .s3-pill svg {
+      width: 30px;
+      height: 30px;
+      flex-shrink: 0;
+    }
+    #s3-arm-notes { --r: 320px; }
+    #s3-arm-agents { --r: 280px; }
+    #s3-arm-habits { --r: 320px; }
+    #s3-arm-focus { --r: 410px; }
+    #s3-arm-kiosk { --r: 410px; }
+
+    #s3-pill-notes { background: #E1F3FB; color: #0D0F14; }
+    #s3-pill-agents { background: #EDE9FE; color: #0D0F14; border: 2px solid #818CF8; }
+    #s3-pill-habits { background: #E6F4EC; color: #0D0F14; border: 2px solid #00C47A; }
+    #s3-pill-focus { background: #FAF3DD; color: #0D0F14; }
+    #s3-pill-kiosk { background: #25B9C4; color: #061316; }
+
+    .s3-zoom-flood {
+      position: absolute;
+      inset: 0;
+      background: #E6F4EC;
+      opacity: 0;
+      z-index: 20;
+      pointer-events: none;
+    }
+  </style>
+
+  <div id="root" data-composition-id="s3-orbit" data-duration="3.5" data-fps="60">
+    <div class="s3-bg" data-layout-ignore></div>
+
+    <div id="s3-stage" class="s3-stage clip" data-start="0" data-duration="3.5">
+      <h2 id="s3-headline" class="s3-headline">One local <span>workspace.</span></h2>
+
+      <div class="s3-orbit-center">
+        <div id="s3-ring-1" class="s3-ring" data-layout-ignore></div>
+        <div id="s3-ring-2" class="s3-ring" data-layout-ignore></div>
+        <div id="s3-ring-3" class="s3-ring" data-layout-ignore></div>
+
+        <div id="s3-arm-notes" class="s3-arm">
+          <div class="s3-anchor">
+            <div id="s3-pill-notes" class="s3-pill">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+              <span>Notes</span>
+            </div>
+          </div>
+        </div>
+
+        <div id="s3-arm-agents" class="s3-arm">
+          <div class="s3-anchor">
+            <div id="s3-pill-agents" class="s3-pill">
+              <svg viewBox="0 0 24 24" fill="none" stroke="#6366F1" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="8" width="18" height="12" rx="3"/><path d="M12 2v6"/><circle cx="9" cy="14" r="1.5"/><circle cx="15" cy="14" r="1.5"/></svg>
+              <span>Agents</span>
+            </div>
+          </div>
+        </div>
+
+        <div id="s3-arm-habits" class="s3-arm">
+          <div class="s3-anchor">
+            <div id="s3-pill-habits" class="s3-pill" data-layout-allow-overflow>
+              <svg viewBox="0 0 24 24" fill="none" stroke="#00838F" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+              <span>Habits</span>
+            </div>
+          </div>
+        </div>
+
+        <div id="s3-arm-focus" class="s3-arm">
+          <div class="s3-anchor">
+            <div id="s3-pill-focus" class="s3-pill">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5"/><path d="M9 2h6"/></svg>
+              <span>Focus</span>
+            </div>
+          </div>
+        </div>
+
+        <div id="s3-arm-kiosk" class="s3-arm">
+          <div class="s3-anchor">
+            <div id="s3-pill-kiosk" class="s3-pill">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="18" x2="12" y2="21"/></svg>
+              <span>Kiosk</span>
+            </div>
+          </div>
+        </div>
+
+        <div id="s3-nucleus" class="s3-nucleus">
+          <img src="assets/images/logo.png" alt="Manifest" />
+        </div>
+      </div>
+
+      <div id="s3-flood" class="s3-zoom-flood" data-layout-ignore></div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const tl = gsap.timeline({ paused: true });
+
+      const arms = [
+        { arm: "#s3-arm-notes", pill: "#s3-pill-notes", start: -290, end: -162 },
+        { arm: "#s3-arm-agents", pill: "#s3-pill-agents", start: -220, end: -90 },
+        { arm: "#s3-arm-habits", pill: "#s3-pill-habits", start: -170, end: -18 },
+        { arm: "#s3-arm-focus", pill: "#s3-pill-focus", start: -100, end: 42 },
+        { arm: "#s3-arm-kiosk", pill: "#s3-pill-kiosk", start: -20, end: 142 },
+      ];
+
+      gsap.set("#s3-headline", { opacity: 0, filter: "blur(8px)" });
+      gsap.set(["#s3-ring-1", "#s3-ring-2", "#s3-ring-3"], { opacity: 0, scale: 0.72 });
+      gsap.set("#s3-nucleus", { opacity: 1, scale: 0.36 });
+      gsap.set("#s3-flood", { opacity: 0 });
+
+      arms.forEach((a) => {
+        gsap.set(a.arm, { rotation: a.start });
+        gsap.set(a.pill, { rotation: -a.start, opacity: 0, scale: 0.78 });
+      });
+
+      // Nucleus springs straight out of Scene 2 condensed center (zero blank seam!)
+      tl.fromTo(
+        "#s3-nucleus",
+        { opacity: 1, scale: 0.36 },
+        { opacity: 1, scale: 1, duration: 0.36, ease: "back.out(1.4)" },
+        0
+      );
+      tl.fromTo(
+        ["#s3-ring-1", "#s3-ring-2", "#s3-ring-3"],
+        { opacity: 0, scale: 0.72 },
+        { opacity: 1, scale: 1, duration: 0.55, stagger: 0.08, ease: "expo.out" },
+        0.04
+      );
+      tl.fromTo(
+        "#s3-headline",
+        { opacity: 0, filter: "blur(8px)" },
+        { opacity: 1, filter: "blur(0px)", duration: 0.25, ease: "power4.out" },
+        0.16
+      );
+
+      // Orbit sweep & decelerate into balanced diamond lockup
+      arms.forEach((a, i) => {
+        tl.fromTo(
+          a.arm,
+          { rotation: a.start },
+          { rotation: a.end, duration: 1.85, ease: "power3.out" },
+          0.08
+        );
+        tl.fromTo(
+          a.pill,
+          { rotation: -a.start },
+          { rotation: -a.end, duration: 1.85, ease: "power3.out" },
+          0.08
+        );
+        tl.fromTo(
+          a.pill,
+          { opacity: 0, scale: 0.78 },
+          { opacity: 1, scale: 1, duration: 0.42, ease: "power4.out" },
+          0.12 + i * 0.08
+        );
+      });
+
+      // Zoom-through Habits badge into Scene 4 (3.02s -> 3.50s)
+      tl.to(
+        "#s3-arm-habits",
+        { zIndex: 15, duration: 0.01 },
+        3.02
+      );
+      tl.to(
+        "#s3-pill-habits",
+        { scale: 22, duration: 0.46, ease: "power3.in" },
+        3.02
+      );
+      tl.to(
+        "#s3-flood",
+        { opacity: 0.92, duration: 0.16, ease: "power2.in" },
+        3.34
+      );
+
+      tl.seek(0);
+      window.__timelines = window.__timelines || {};
+      window.__timelines["s3-orbit"] = tl;
+    })();
+  </script>
+</template>

@@ -1,0 +1,189 @@
+<template>
+  <style>
+    @font-face {
+      font-family: "Inter";
+      font-style: normal;
+      font-weight: 300 900;
+      src: url("assets/fonts/inter-latin.woff2") format("woff2");
+    }
+    *, *::before, *::after { box-sizing: border-box; }
+    #root {
+      position: absolute;
+      inset: 0;
+      overflow: hidden;
+      background: var(--color-ground, #0A0B0F);
+      color: var(--color-ink, #F5F7FA);
+      font-family: var(--font-display, "Inter"), Inter, sans-serif;
+    }
+    .s5b-bg {
+      position: absolute;
+      inset: 0;
+      background:
+        radial-gradient(ellipse 68% 52% at 62% 8%, rgba(129, 140, 248, 0.16) 0%, rgba(10, 11, 15, 0) 68%),
+        radial-gradient(ellipse 64% 40% at 38% 100%, rgba(52, 211, 153, 0.15) 0%, rgba(10, 11, 15, 0) 75%);
+      pointer-events: none;
+    }
+    .s5b-stage {
+      position: absolute;
+      inset: 0;
+    }
+    .s5b-headline-bar {
+      position: absolute;
+      left: 180px;
+      right: 180px;
+      top: 46px;
+      height: 76px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      z-index: 8;
+    }
+    .s5b-title {
+      position: absolute;
+      left: 0;
+      font-size: 50px;
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      color: #F5F7FA;
+      margin: 0;
+    }
+    .s5b-title-a span { color: #818CF8; }
+    .s5b-title-b span { color: #34D399; }
+    .s5b-pill {
+      position: absolute;
+      right: 0;
+      padding: 10px 24px;
+      border-radius: 999px;
+      font-size: 30px;
+      font-weight: 700;
+      letter-spacing: -0.015em;
+    }
+    #s5b-pill-a { background: #EDE9FE; color: #0D0F14; }
+    #s5b-pill-b { background: #E6F4EC; color: #0D0F14; }
+    .s5b-bezel-wrap {
+      position: absolute;
+      left: 180px;
+      top: 146px;
+      width: 1560px;
+      height: 878px;
+      border-radius: 20px;
+      border: 1.5px solid rgba(129, 140, 248, 0.34);
+      box-shadow: 0 36px 90px rgba(0, 0, 0, 0.65), 0 0 60px rgba(129, 140, 248, 0.12);
+      overflow: hidden;
+      background: #0A0B0F;
+      z-index: 4;
+    }
+    .s5b-part {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+    }
+    .s5b-cam {
+      width: 100%;
+      height: 100%;
+    }
+    #s5b-cam-a { transform-origin: 76% 18%; }
+    #s5b-cam-b { transform-origin: 48% 38%; }
+    .s5b-cam video {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+  </style>
+
+  <div id="root" data-composition-id="s5b-agent-analytics" data-duration="5.0" data-fps="60">
+    <div class="s5b-bg" data-layout-ignore></div>
+
+    <div id="s5b-stage" class="s5b-stage">
+      <div class="s5b-headline-bar">
+        <h2 id="s5b-h2-a" class="s5b-title s5b-title-a">Agents monitored. <span>Live quota.</span></h2>
+        <h2 id="s5b-h2-b" class="s5b-title s5b-title-b">Every token &amp; cycle, <span>tallied.</span></h2>
+        <div id="s5b-pill-a" class="s5b-pill">Agent Fleet</div>
+        <div id="s5b-pill-b" class="s5b-pill">v2.0 Cost Ledger</div>
+      </div>
+
+      <div class="s5b-bezel-wrap" data-layout-allow-overflow>
+        <div id="s5b-part-a" class="s5b-part" data-layout-allow-overflow>
+          <div id="s5b-cam-a" class="s5b-cam" data-layout-allow-overflow>
+            <video
+              id="s5b-video-dropdown"
+              class="clip"
+              src="assets/video/rec_07_agy_dropdown.mp4"
+              data-start="0"
+              data-duration="2.55"
+              data-media-start="1.45"
+              data-playback-rate="1.25"
+              muted
+              playsinline
+            ></video>
+          </div>
+        </div>
+
+        <div id="s5b-part-b" class="s5b-part" data-layout-allow-overflow>
+          <div id="s5b-cam-b" class="s5b-cam" data-layout-allow-overflow>
+            <video
+              id="s5b-video-analytics"
+              class="clip"
+              src="assets/video/rec_08_agy_analytics.mp4"
+              data-start="2.15"
+              data-duration="2.85"
+              data-media-start="1.00"
+              data-playback-rate="1.18"
+              muted
+              playsinline
+            ></video>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const tl = gsap.timeline({ paused: true });
+
+      gsap.set("#s5b-stage", { opacity: 0.55, scale: 0.96 });
+      gsap.set("#s5b-h2-a", { opacity: 0, filter: "blur(8px)" });
+      gsap.set("#s5b-pill-a", { opacity: 0, scale: 0.9 });
+      gsap.set("#s5b-h2-b", { opacity: 0, filter: "blur(8px)" });
+      gsap.set("#s5b-pill-b", { opacity: 0, scale: 0.9 });
+      gsap.set("#s5b-part-a", { y: 0 });
+      gsap.set("#s5b-part-b", { y: 880 });
+      gsap.set("#s5b-cam-a", { scale: 1 });
+      gsap.set("#s5b-cam-b", { scale: 1 });
+
+      // 0.0 -> 0.28s: Smooth dip-in arrival
+      tl.fromTo(
+        "#s5b-stage",
+        { opacity: 0.55, scale: 0.96 },
+        { opacity: 1, scale: 1, duration: 0.28, ease: "power2.out" },
+        0
+      );
+      tl.fromTo("#s5b-h2-a", { opacity: 0, filter: "blur(8px)" }, { opacity: 1, filter: "blur(0px)", duration: 0.24, ease: "power4.out" }, 0.08);
+      tl.fromTo("#s5b-pill-a", { opacity: 0, scale: 0.9 }, { opacity: 1, scale: 1, duration: 0.24, ease: "back.out(1.4)" }, 0.14);
+
+      // 0.50 -> 1.25s: Push cleanly toward top-right Agent Quota dropdown
+      tl.fromTo("#s5b-cam-a", { scale: 1 }, { scale: 1.32, duration: 0.75, ease: "power2.inOut" }, 0.50);
+
+      // 2.20 -> 2.65s: Vertical slide into Agent Analytics Charts & Ledger
+      tl.fromTo("#s5b-part-a", { y: 0 }, { y: -880, duration: 0.44, ease: "power3.inOut" }, 2.20);
+      tl.fromTo("#s5b-part-b", { y: 880 }, { y: 0, duration: 0.44, ease: "power3.inOut" }, 2.20);
+
+      tl.to(["#s5b-h2-a", "#s5b-pill-a"], { opacity: 0, filter: "blur(6px)", duration: 0.14, ease: "power2.in" }, 2.12);
+      tl.fromTo("#s5b-h2-b", { opacity: 0, filter: "blur(8px)" }, { opacity: 1, filter: "blur(0px)", duration: 0.22, ease: "power4.out" }, 2.28);
+      tl.fromTo("#s5b-pill-b", { opacity: 0, scale: 0.9 }, { opacity: 1, scale: 1, duration: 0.24, ease: "back.out(1.4)" }, 2.34);
+
+      // 3.15 -> 4.10s: Gentle push across KPIs + Stacked Bars + Capacity Donut
+      tl.fromTo("#s5b-cam-b", { scale: 1, y: 0 }, { scale: 1.15, y: -22, duration: 0.95, ease: "power2.inOut" }, 3.15);
+
+      // 4.76 -> 5.00s: Dip cut into Scene 6 (Kiosk & Sync Payoff)
+      tl.to("#s5b-stage", { opacity: 0.55, scale: 0.96, duration: 0.24, ease: "power2.in" }, 4.76);
+
+      tl.seek(0);
+      window.__timelines = window.__timelines || {};
+      window.__timelines["s5b-agent-analytics"] = tl;
+    })();
+  </script>
+</template>

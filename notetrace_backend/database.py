@@ -26,6 +26,7 @@ def get_connection(db_file: Optional[str] = None) -> sqlite3.Connection:
 def clear_all_tables():
     """Wipes all rows from all tables for test isolation."""
     tables = [
+        "agy_daily_snapshots", "agy_pool_cycles",
         "habit_logs", "body_metrics", "habits", "focus_sessions",
         "note_members", "note_labels", "note_attachments", "checklist_items",
         "note_versions", "notes_fts", "notes", "labels", "user_settings",
@@ -556,6 +557,52 @@ def init_db(db_file: Optional[str] = None):
 
         # Default seeds
         conn.execute("INSERT OR IGNORE INTO app_config (key, value) VALUES ('enable_email_password_login', '1');")
+
+        # AGY cumulative usage tracking across weekly cycles and daily history
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS agy_pool_cycles (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                workspace TEXT NOT NULL,
+                email TEXT,
+                tier TEXT,
+                bucket_id TEXT NOT NULL,
+                pool_group TEXT,
+                cycle_key TEXT NOT NULL,
+                reset_at_iso TEXT,
+                used_percent REAL NOT NULL DEFAULT 0.0,
+                est_tokens_m_low REAL NOT NULL DEFAULT 0.0,
+                est_tokens_m REAL NOT NULL DEFAULT 0.0,
+                est_tokens_m_high REAL NOT NULL DEFAULT 0.0,
+                est_usd_low REAL NOT NULL DEFAULT 0.0,
+                est_usd REAL NOT NULL DEFAULT 0.0,
+                est_usd_high REAL NOT NULL DEFAULT 0.0,
+                est_inr_low REAL NOT NULL DEFAULT 0.0,
+                est_inr REAL NOT NULL DEFAULT 0.0,
+                est_inr_high REAL NOT NULL DEFAULT 0.0,
+                first_seen_at TEXT DEFAULT (datetime('now')),
+                last_seen_at TEXT DEFAULT (datetime('now')),
+                UNIQUE(workspace, bucket_id, cycle_key)
+            );
+        """)
+        conn.execute("CREATE INDEX IF NOT EXISTS idx_agy_pool_cycles_ws ON agy_pool_cycles(workspace, last_seen_at DESC);")
+
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS agy_daily_snapshots (
+                snapshot_date TEXT PRIMARY KEY,
+                total_accounts INTEGER NOT NULL DEFAULT 0,
+                active_accounts INTEGER NOT NULL DEFAULT 0,
+                exhausted_accounts INTEGER NOT NULL DEFAULT 0,
+                usd_to_inr REAL NOT NULL DEFAULT 0.0,
+                week_tokens_m REAL NOT NULL DEFAULT 0.0,
+                week_usd REAL NOT NULL DEFAULT 0.0,
+                week_inr REAL NOT NULL DEFAULT 0.0,
+                all_time_tokens_m REAL NOT NULL DEFAULT 0.0,
+                all_time_usd REAL NOT NULL DEFAULT 0.0,
+                all_time_inr REAL NOT NULL DEFAULT 0.0,
+                avg_percent_left REAL NOT NULL DEFAULT 0.0,
+                updated_at TEXT DEFAULT (datetime('now'))
+            );
+        """)
 
         # Migrate habit_logs if old UNIQUE constraint exists
         cur = conn.cursor()

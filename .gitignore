@@ -24,6 +24,10 @@ data/uploads/*
 !data/uploads/.gitkeep
 data/backups/*
 !data/backups/.gitkeep
+data/agy_accounts/
+**/.oauth_client.json
+**/.widget_state.json
+**/antigravity-oauth-token*
 notetrace.pid
 logs/
 
@@ -39,6 +43,15 @@ test_preview_*.html
 node_modules/
 original_repo/
 dist/
+
+# HyperFrames build caches & heavy rendered binaries (keep scenes/specs clean)
+launch-video/.hyperframes/
+launch-video/.media/
+launch-video/.thumbnails/
+launch-video/.transcode-cache/
+launch-video/.waveform-cache/
+launch-video/node_modules/
+launch-video/renders/*.mp4
 
 # OS and IDE
 .DS_Store

@@ -21,6 +21,7 @@ from .config import BASE_URL, HOST, PORT, STATIC_DIR, UPLOADS_PATH
 from .csrf import csrf_protect
 from .database import init_db, query_one
 from .routers import (
+    agy,
     ai,
     analytics,
     api_tokens,
@@ -59,7 +60,7 @@ async def lifespan(app: FastAPI):
     yield
     stop_scheduler()
 
-app = FastAPI(title="Manifest", lifespan=lifespan)
+app = FastAPI(title="Manifest", version="2.0.0", lifespan=lifespan)
 
 # CORS
 app.add_middleware(
@@ -150,6 +151,7 @@ app.include_router(focus.router)
 app.include_router(habits.router)
 app.include_router(analytics.router)
 app.include_router(network.router)
+app.include_router(agy.router)
 
 # Mount frontend assets directories if static exists
 if os.path.exists(STATIC_DIR):

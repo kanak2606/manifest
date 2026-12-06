@@ -1,0 +1,162 @@
+<template>
+  <style>
+    @font-face {
+      font-family: "Inter";
+      font-style: normal;
+      font-weight: 300 900;
+      src: url("assets/fonts/inter-latin.woff2") format("woff2");
+    }
+    *, *::before, *::after { box-sizing: border-box; }
+    #root {
+      position: absolute;
+      inset: 0;
+      overflow: hidden;
+      background: var(--color-ground, #0A0B0F);
+      color: var(--color-ink, #F5F7FA);
+      font-family: var(--font-display, "Inter"), Inter, sans-serif;
+    }
+    .s7-spotlight {
+      position: absolute;
+      inset: 0;
+      background:
+        radial-gradient(ellipse 66% 52% at 50% 0%, rgba(37, 185, 196, 0.18) 0%, rgba(10, 11, 15, 0) 70%),
+        radial-gradient(ellipse 56% 24% at 50% 100%, rgba(0, 131, 143, 0.24) 0%, rgba(10, 11, 15, 0) 75%);
+      pointer-events: none;
+    }
+    .s7-horizon {
+      position: absolute;
+      left: 50%;
+      bottom: -520px;
+      width: 2400px;
+      height: 680px;
+      margin-left: -1200px;
+      border-radius: 50%;
+      border-top: 2px solid rgba(37, 185, 196, 0.50);
+      box-shadow: 0 -20px 88px rgba(37, 185, 196, 0.24);
+      pointer-events: none;
+    }
+    .s7-stage {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      gap: 24px;
+    }
+    .s7-lockup {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 32px;
+    }
+    .s7-logo-wrap {
+      width: 140px;
+      height: 140px;
+      border-radius: 32px;
+      padding: 6px;
+      background: rgba(37, 185, 196, 0.14);
+      border: 1.5px solid rgba(37, 185, 196, 0.50);
+      box-shadow: 0 24px 70px rgba(0, 0, 0, 0.65), 0 0 56px rgba(37, 185, 196, 0.24);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .s7-logo-wrap img {
+      width: 100%;
+      height: 100%;
+      border-radius: 26px;
+      display: block;
+    }
+    .s7-wordmark {
+      font-size: 104px;
+      font-weight: 900;
+      letter-spacing: -0.045em;
+      line-height: 1;
+      color: var(--color-ink, #F5F7FA);
+      margin: 0;
+    }
+    .s7-cta {
+      font-size: 38px;
+      font-weight: 500;
+      letter-spacing: -0.015em;
+      color: #C4CDD9;
+      margin: 0;
+    }
+    .s7-version-pill {
+      margin-top: 6px;
+      padding: 10px 26px;
+      border-radius: 999px;
+      background: #E1F3FB;
+      color: #0D0F14;
+      font-size: 30px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+    }
+  </style>
+
+  <div id="root" data-composition-id="s7-endcard" data-duration="3.0" data-fps="60">
+    <div class="s7-spotlight" data-layout-ignore></div>
+    <div id="s7-horizon" class="s7-horizon" data-layout-ignore></div>
+
+    <div id="s7-stage" class="s7-stage clip" data-start="0" data-duration="3.0" data-hold>
+      <div class="s7-lockup">
+        <div id="s7-logo" class="s7-logo-wrap">
+          <img src="assets/images/logo.png" alt="Manifest Logo" />
+        </div>
+        <h1 id="s7-wordmark" class="s7-wordmark">Manifest</h1>
+      </div>
+      <p id="s7-cta" class="s7-cta" data-var-text="cta-text">Trace every thought. Run locally.</p>
+      <div id="s7-pill" class="s7-version-pill">v2.0 · Local-First + Agent Telemetry</div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const tl = gsap.timeline({ paused: true });
+
+      gsap.set("#s7-horizon", { opacity: 0.45, y: 40 });
+      gsap.set("#s7-logo", { opacity: 1, scale: 0.55 });
+      gsap.set("#s7-wordmark", { opacity: 0, filter: "blur(10px)", x: 24 });
+      gsap.set("#s7-cta", { opacity: 0, filter: "blur(6px)" });
+      gsap.set("#s7-pill", { opacity: 0, scale: 0.9 });
+
+      tl.fromTo(
+        "#s7-horizon",
+        { opacity: 0.45, y: 40 },
+        { opacity: 1, y: 0, duration: 0.55, ease: "expo.out" },
+        0
+      );
+      tl.fromTo(
+        "#s7-logo",
+        { opacity: 1, scale: 0.55 },
+        { opacity: 1, scale: 1, duration: 0.40, ease: "back.out(1.4)" },
+        0
+      );
+      tl.fromTo(
+        "#s7-wordmark",
+        { opacity: 0, filter: "blur(10px)", x: 24 },
+        { opacity: 1, filter: "blur(0px)", x: 0, duration: 0.36, ease: "power4.out" },
+        0.24
+      );
+      tl.fromTo(
+        "#s7-cta",
+        { opacity: 0, filter: "blur(6px)" },
+        { opacity: 1, filter: "blur(0px)", duration: 0.28, ease: "power4.out" },
+        0.48
+      );
+      tl.fromTo(
+        "#s7-pill",
+        { opacity: 0, scale: 0.9 },
+        { opacity: 1, scale: 1, duration: 0.28, ease: "back.out(1.3)" },
+        0.60
+      );
+      // 0.88 -> 3.00s: dead-still hold (2.12s)
+
+      tl.seek(0);
+      window.__timelines = window.__timelines || {};
+      window.__timelines["s7-endcard"] = tl;
+    })();
+  </script>
+</template>

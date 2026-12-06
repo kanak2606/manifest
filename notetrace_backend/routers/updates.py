@@ -4,7 +4,7 @@ from ..auth import require_admin
 
 router = APIRouter(prefix="/api/updates", tags=["updates"])
 
-APP_VERSION = "1.4.2"
+APP_VERSION = "2.0.0"
 
 @router.get("/check")
 def check_updates(admin: Dict[str, Any] = Depends(require_admin)):
@@ -13,8 +13,8 @@ def check_updates(admin: Dict[str, Any] = Depends(require_admin)):
         "latest": APP_VERSION,
         "update_available": False,
         "channel": "stable",
-        "release_notes": "NoteTrace Termux Android Edition",
-        "release_url": "https://github.com/TraceApps/notetrace/releases",
+        "release_notes": "Manifest v2.0 — Agent Telemetry, Cost Analytics & Local-First PKM",
+        "release_url": "https://github.com/kanak2606/manifest/releases",
         "published_at": None,
         "checked_at": None,
         "source": "cache",

@@ -1,0 +1,193 @@
+<template>
+  <style>
+    @font-face {
+      font-family: "Inter";
+      font-style: normal;
+      font-weight: 300 900;
+      src: url("assets/fonts/inter-latin.woff2") format("woff2");
+    }
+    *, *::before, *::after { box-sizing: border-box; }
+    #root {
+      position: absolute;
+      inset: 0;
+      overflow: hidden;
+      background: var(--color-ground, #0A0B0F);
+      color: var(--color-ink, #F5F7FA);
+      font-family: var(--font-display, "Inter"), Inter, sans-serif;
+    }
+    .s4-bg {
+      position: absolute;
+      inset: 0;
+      background:
+        radial-gradient(ellipse 68% 50% at 72% 14%, rgba(0, 196, 122, 0.14) 0%, rgba(10, 11, 15, 0) 68%),
+        radial-gradient(ellipse 60% 35% at 25% 100%, rgba(0, 131, 143, 0.15) 0%, rgba(10, 11, 15, 0) 75%);
+      pointer-events: none;
+    }
+    .s4-stage {
+      position: absolute;
+      inset: 0;
+    }
+    .s4-headline-bar {
+      position: absolute;
+      left: 180px;
+      right: 180px;
+      top: 46px;
+      height: 76px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      z-index: 6;
+    }
+    .s4-title {
+      font-size: 50px;
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      color: #F5F7FA;
+      margin: 0;
+    }
+    .s4-title span {
+      color: #00C47A;
+    }
+    .s4-pill {
+      padding: 10px 24px;
+      border-radius: 999px;
+      background: #E6F4EC;
+      color: #0D0F14;
+      font-size: 30px;
+      font-weight: 700;
+      letter-spacing: -0.015em;
+    }
+    .s4-bezel {
+      position: absolute;
+      left: 180px;
+      top: 146px;
+      width: 1560px;
+      height: 878px;
+      border-radius: 20px;
+      border: 1px solid rgba(0, 196, 122, 0.25);
+      box-shadow: 0 36px 90px rgba(0, 0, 0, 0.65);
+      overflow: hidden;
+      background: #F5F7FA;
+      z-index: 3;
+    }
+    .s4-cam {
+      width: 100%;
+      height: 100%;
+      transform-origin: 56% 31%;
+    }
+    .s4-cam video {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+    .s4-moss-veil {
+      position: absolute;
+      inset: 0;
+      background: #E6F4EC;
+      z-index: 15;
+      pointer-events: none;
+    }
+  </style>
+
+  <div id="root" data-composition-id="s4-habits" data-duration="5.5" data-fps="60">
+    <div class="s4-bg" data-layout-ignore></div>
+
+    <div id="s4-stage" class="s4-stage">
+      <div class="s4-headline-bar">
+        <h2 id="s4-h2" class="s4-title">1-tap habits. <span>Sandclock sync.</span></h2>
+        <div id="s4-badge" class="s4-pill">Daily Streaks</div>
+      </div>
+
+      <div id="s4-bezel" class="s4-bezel" data-layout-allow-overflow>
+        <div id="s4-cam" class="s4-cam" data-layout-allow-overflow>
+          <video
+            id="s4-video"
+            class="clip"
+            src="assets/video/rec_02_habits.mp4"
+            data-start="0"
+            data-duration="5.5"
+            data-media-start="0.2"
+            data-playback-rate="1.05"
+            muted
+            playsinline
+          ></video>
+        </div>
+      </div>
+
+      <div id="s4-moss-veil" class="s4-moss-veil" data-layout-ignore></div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const tl = gsap.timeline({ paused: true });
+
+      gsap.set("#s4-moss-veil", { opacity: 0.9 });
+      gsap.set("#s4-bezel", { opacity: 1, scale: 0.94, x: 0 });
+      gsap.set(".s4-headline-bar", { x: 0 });
+      gsap.set("#s4-h2", { opacity: 0, filter: "blur(8px)" });
+      gsap.set("#s4-badge", { opacity: 0, scale: 0.9 });
+      gsap.set("#s4-cam", { scale: 1, x: 0, y: 0 });
+
+      // Seamless handoff from Habits pill zoom-through
+      tl.fromTo(
+        "#s4-moss-veil",
+        { opacity: 0.9 },
+        { opacity: 0, duration: 0.24, ease: "power3.out" },
+        0
+      );
+      tl.fromTo(
+        "#s4-bezel",
+        { scale: 0.94 },
+        { scale: 1, duration: 0.36, ease: "expo.out" },
+        0
+      );
+      tl.fromTo(
+        "#s4-h2",
+        { opacity: 0, filter: "blur(8px)" },
+        { opacity: 1, filter: "blur(0px)", duration: 0.24, ease: "power4.out" },
+        0.14
+      );
+      tl.fromTo(
+        "#s4-badge",
+        { opacity: 0, scale: 0.88 },
+        { opacity: 1, scale: 1, duration: 0.26, ease: "back.out(1.4)" },
+        0.24
+      );
+
+      // 0.45 -> 1.00s: Punch-in onto Meditation & Breathwork Sandclock countdown
+      tl.fromTo(
+        "#s4-cam",
+        { scale: 1, x: 0, y: 0 },
+        { scale: 1.56, x: 0, y: 20, duration: 0.55, ease: "power2.inOut" },
+        0.45
+      );
+
+      // 2.25 -> 2.80s: Smooth pan left/down onto Diet & Meals Sandclock check-in
+      tl.to(
+        "#s4-cam",
+        { scale: 1.56, x: 240, y: -125, duration: 0.55, ease: "power2.inOut" },
+        2.25
+      );
+
+      // 4.45 -> 5.00s: Pull back to 1.0x showing 2/6 emerald habits completed
+      tl.to(
+        "#s4-cam",
+        { scale: 1, x: 0, y: 0, duration: 0.52, ease: "power2.inOut" },
+        4.45
+      );
+
+      // 5.24 -> 5.50s: Whip out left to match Scene 5 incoming whip-pan velocity
+      tl.to(
+        ["#s4-bezel", ".s4-headline-bar"],
+        { x: -1920, duration: 0.26, ease: "power3.in" },
+        5.24
+      );
+
+      tl.seek(0);
+      window.__timelines = window.__timelines || {};
+      window.__timelines["s4-habits"] = tl;
+    })();
+  </script>
+</template>

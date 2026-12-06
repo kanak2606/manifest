@@ -1,0 +1,234 @@
+<template>
+  <style>
+    @font-face {
+      font-family: "Inter";
+      font-style: normal;
+      font-weight: 300 900;
+      src: url("assets/fonts/inter-latin.woff2") format("woff2");
+    }
+    *, *::before, *::after { box-sizing: border-box; }
+    #root {
+      position: absolute;
+      inset: 0;
+      overflow: hidden;
+      background: var(--color-ground, #0A0B0F);
+      color: var(--color-ink, #F5F7FA);
+      font-family: var(--font-display, "Inter"), Inter, sans-serif;
+    }
+    .s5-bg {
+      position: absolute;
+      inset: 0;
+      background:
+        radial-gradient(ellipse 68% 52% at 50% 8%, rgba(224, 148, 0, 0.12) 0%, rgba(10, 11, 15, 0) 68%),
+        radial-gradient(ellipse 64% 40% at 50% 100%, rgba(37, 185, 196, 0.14) 0%, rgba(10, 11, 15, 0) 75%);
+      pointer-events: none;
+    }
+    .s5-stage {
+      position: absolute;
+      inset: 0;
+    }
+    .s5-whip-wrap {
+      position: absolute;
+      inset: 0;
+      filter: url("#s5-hblur");
+    }
+    .s5-seam {
+      position: absolute;
+      left: 0;
+      top: 0;
+      bottom: 0;
+      width: 6px;
+      background: #25B9C4;
+      z-index: 20;
+      pointer-events: none;
+    }
+    .s5-headline-bar {
+      position: absolute;
+      left: 180px;
+      right: 180px;
+      top: 46px;
+      height: 76px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      z-index: 8;
+    }
+    .s5-title {
+      position: absolute;
+      left: 0;
+      font-size: 50px;
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      color: #F5F7FA;
+      margin: 0;
+    }
+    .s5-title-a span { color: #E09400; }
+    .s5-title-b span { color: #25B9C4; }
+    .s5-pill {
+      position: absolute;
+      right: 0;
+      padding: 10px 24px;
+      border-radius: 999px;
+      font-size: 30px;
+      font-weight: 700;
+      letter-spacing: -0.015em;
+    }
+    #s5-pill-a { background: #FAF3DD; color: #0D0F14; }
+    #s5-pill-b { background: #E1F3FB; color: #0D0F14; }
+    .s5-bezel-wrap {
+      position: absolute;
+      left: 180px;
+      top: 146px;
+      width: 1560px;
+      height: 878px;
+      border-radius: 20px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      box-shadow: 0 36px 90px rgba(0, 0, 0, 0.65);
+      overflow: hidden;
+      background: #0A0B0F;
+      z-index: 4;
+    }
+    .s5-part {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+    }
+    .s5-cam {
+      width: 100%;
+      height: 100%;
+    }
+    #s5-cam-a { transform-origin: 60% 45%; }
+    #s5-cam-b { transform-origin: 96% 80%; }
+    .s5-cam video {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+  </style>
+
+  <div id="root" data-composition-id="s5-focus-analytics" data-duration="5.5" data-fps="60">
+    <div class="s5-bg" data-layout-ignore></div>
+
+    <div id="s5-stage" class="s5-stage">
+      <svg width="0" height="0" aria-hidden="true" style="position: absolute" data-layout-ignore>
+        <defs>
+          <filter id="s5-hblur" x="-30%" y="-10%" width="160%" height="120%">
+            <feGaussianBlur id="s5-hblur-node" in="SourceGraphic" stdDeviation="0 0" />
+          </filter>
+        </defs>
+      </svg>
+
+      <div id="s5-whip-wrap" class="s5-whip-wrap" data-layout-allow-overflow>
+        <div id="s5-seam" class="s5-seam" data-layout-ignore></div>
+
+        <div class="s5-headline-bar">
+          <h2 id="s5-h2-a" class="s5-title s5-title-a">Deep work, <span>timed.</span></h2>
+          <h2 id="s5-h2-b" class="s5-title s5-title-b">Measured <span>automatically.</span></h2>
+          <div id="s5-pill-a" class="s5-pill">Focus 25:00</div>
+          <div id="s5-pill-b" class="s5-pill">Analytics</div>
+        </div>
+
+        <div class="s5-bezel-wrap" data-layout-allow-overflow>
+          <div id="s5-part-a" class="s5-part" data-layout-allow-overflow>
+            <div id="s5-cam-a" class="s5-cam" data-layout-allow-overflow>
+              <video
+                id="s5-video-focus"
+                class="clip"
+                src="assets/video/rec_03_focus.mp4"
+                data-start="0"
+                data-duration="2.9"
+                data-media-start="0.3"
+                data-playback-rate="1.15"
+                muted
+                playsinline
+              ></video>
+            </div>
+          </div>
+
+          <div id="s5-part-b" class="s5-part" data-layout-allow-overflow>
+            <div id="s5-cam-b" class="s5-cam" data-layout-allow-overflow>
+              <video
+                id="s5-video-analytics"
+                class="clip"
+                src="assets/video/rec_04_analytics.mp4"
+                data-start="2.45"
+                data-duration="3.05"
+                data-media-start="0.80"
+                data-playback-rate="1.05"
+                muted
+                playsinline
+              ></video>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const tl = gsap.timeline({ paused: true });
+      const blurNode = document.getElementById("s5-hblur-node");
+      const blurProxy = { x: 0 };
+      function applyBlur() {
+        if (blurNode) blurNode.setAttribute("stdDeviation", blurProxy.x.toFixed(2) + " 0");
+      }
+
+      gsap.set("#s5-whip-wrap", { x: 1450 });
+      gsap.set("#s5-seam", { opacity: 1 });
+      gsap.set("#s5-h2-a", { opacity: 1, filter: "blur(0px)" });
+      gsap.set("#s5-pill-a", { opacity: 1, scale: 1 });
+      gsap.set("#s5-h2-b", { opacity: 0, filter: "blur(8px)" });
+      gsap.set("#s5-pill-b", { opacity: 0, scale: 0.9 });
+      gsap.set("#s5-part-a", { y: 0 });
+      gsap.set("#s5-part-b", { y: 880 });
+      gsap.set("#s5-cam-a", { scale: 1 });
+      gsap.set("#s5-cam-b", { scale: 1 });
+      applyBlur();
+
+      // 0.0 -> 0.34s: Whip-pan cut arrives mid-streak from right (matches s4 exit velocity!)
+      tl.fromTo(
+        "#s5-whip-wrap",
+        { x: 1450 },
+        { x: 0, duration: 0.34, ease: "power3.out" },
+        0
+      );
+      tl.fromTo(blurProxy, { x: 16 }, { x: 0, duration: 0.32, ease: "power3.out", onUpdate: applyBlur }, 0);
+      tl.fromTo("#s5-seam", { opacity: 1 }, { opacity: 0, duration: 0.16, ease: "power1.out" }, 0.18);
+
+      // 0.45 -> 1.05s: Smooth push onto 25:00 Focus countdown
+      tl.fromTo(
+        "#s5-cam-a",
+        { scale: 1 },
+        { scale: 1.38, duration: 0.60, ease: "power2.inOut" },
+        0.45
+      );
+
+      // 2.45 -> 2.88s: Vertical match-slide from Focus into Dark Mode Analytics
+      tl.fromTo("#s5-part-a", { y: 0 }, { y: -880, duration: 0.44, ease: "power3.inOut" }, 2.45);
+      tl.fromTo("#s5-part-b", { y: 880 }, { y: 0, duration: 0.44, ease: "power3.inOut" }, 2.45);
+
+      // Blur-swap headline & pill cleanly without overlap
+      tl.to(["#s5-h2-a", "#s5-pill-a"], { opacity: 0, filter: "blur(6px)", duration: 0.14, ease: "power2.in" }, 2.38);
+      tl.fromTo("#s5-h2-b", { opacity: 0, filter: "blur(8px)" }, { opacity: 1, filter: "blur(0px)", duration: 0.22, ease: "power4.out" }, 2.54);
+      tl.fromTo("#s5-pill-b", { opacity: 0, scale: 0.9 }, { opacity: 1, scale: 1, duration: 0.24, ease: "back.out(1.4)" }, 2.60);
+
+      // 3.65 -> 4.50s: Gentle push onto 28.5h Focus Donut & Ranked Focus bars (keeps right cards framed cleanly)
+      tl.fromTo(
+        "#s5-cam-b",
+        { scale: 1, y: 0 },
+        { scale: 1.18, y: -25, duration: 0.85, ease: "power2.inOut" },
+        3.65
+      );
+
+      // 5.26 -> 5.50s: Dip cut into Scene 6
+      tl.to("#s5-whip-wrap", { scale: 0.96, opacity: 0.55, duration: 0.24, ease: "power2.in" }, 5.26);
+
+      tl.seek(0);
+      window.__timelines = window.__timelines || {};
+      window.__timelines["s5-focus-analytics"] = tl;
+    })();
+  </script>
+</template>

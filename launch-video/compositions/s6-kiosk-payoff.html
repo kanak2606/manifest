@@ -1,0 +1,194 @@
+<template>
+  <style>
+    @font-face {
+      font-family: "Inter";
+      font-style: normal;
+      font-weight: 300 900;
+      src: url("assets/fonts/inter-latin.woff2") format("woff2");
+    }
+    *, *::before, *::after { box-sizing: border-box; }
+    #root {
+      position: absolute;
+      inset: 0;
+      overflow: hidden;
+      background: var(--color-ground, #0A0B0F);
+      color: var(--color-ink, #F5F7FA);
+      font-family: var(--font-display, "Inter"), Inter, sans-serif;
+    }
+    .s6-bg {
+      position: absolute;
+      inset: 0;
+      background:
+        radial-gradient(ellipse 70% 52% at 50% 10%, rgba(37, 185, 196, 0.16) 0%, rgba(10, 11, 15, 0) 70%),
+        radial-gradient(ellipse 56% 35% at 50% 96%, rgba(0, 196, 122, 0.16) 0%, rgba(10, 11, 15, 0) 75%);
+      pointer-events: none;
+    }
+    .s6-stage {
+      position: absolute;
+      inset: 0;
+    }
+    .s6-headline-bar {
+      position: absolute;
+      left: 180px;
+      right: 180px;
+      top: 46px;
+      height: 76px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      z-index: 8;
+    }
+    .s6-title {
+      position: absolute;
+      left: 0;
+      font-size: 50px;
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      color: #F5F7FA;
+      margin: 0;
+    }
+    .s6-title-a span { color: #25B9C4; }
+    .s6-title-b span { color: #00C47A; }
+    .s6-pill {
+      position: absolute;
+      right: 0;
+      padding: 10px 24px;
+      border-radius: 999px;
+      font-size: 30px;
+      font-weight: 700;
+      letter-spacing: -0.015em;
+    }
+    #s6-pill-a { background: #E1F3FB; color: #0D0F14; }
+    #s6-pill-b { background: #E6F4EC; color: #0D0F14; }
+    .s6-bezel {
+      position: absolute;
+      left: 180px;
+      top: 146px;
+      width: 1560px;
+      height: 878px;
+      border-radius: 22px;
+      border: 1.5px solid rgba(37, 185, 196, 0.30);
+      box-shadow: 0 36px 90px rgba(0, 0, 0, 0.7), 0 0 60px rgba(37, 185, 196, 0.12);
+      overflow: hidden;
+      background: #0A0B0F;
+      z-index: 4;
+    }
+    .s6-layer {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+    }
+    .s6-cam {
+      width: 100%;
+      height: 100%;
+      transform-origin: 50% 46%;
+    }
+    .s6-cam video {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+    #s6-layer-kiosk {
+      clip-path: circle(0% at 50% 50%);
+      z-index: 5;
+    }
+  </style>
+
+  <div id="root" data-composition-id="s6-kiosk-payoff" data-duration="4.5" data-fps="60">
+    <div class="s6-bg" data-layout-ignore></div>
+
+    <div id="s6-stage" class="s6-stage">
+      <div class="s6-headline-bar">
+        <h2 id="s6-h2-a" class="s6-title s6-title-a">Pair any screen <span>in seconds.</span></h2>
+        <h2 id="s6-h2-b" class="s6-title s6-title-b">Local-first. <span>Always in sync.</span></h2>
+        <div id="s6-pill-a" class="s6-pill">QR Pairing</div>
+        <div id="s6-pill-b" class="s6-pill">Live Kiosk</div>
+      </div>
+
+      <div id="s6-bezel" class="s6-bezel" data-layout-allow-overflow>
+        <div id="s6-layer-qr" class="s6-layer" data-layout-allow-overflow>
+          <div id="s6-cam-qr" class="s6-cam" data-layout-allow-overflow>
+            <video
+              id="s6-video-qr"
+              class="clip"
+              src="assets/video/rec_05_qr.mp4"
+              data-start="0"
+              data-duration="2.1"
+              data-media-start="0.95"
+              data-playback-rate="1.10"
+              muted
+              playsinline
+            ></video>
+          </div>
+        </div>
+
+        <div id="s6-layer-kiosk" class="s6-layer" data-layout-allow-overflow>
+          <div id="s6-cam-kiosk" class="s6-cam" data-layout-allow-overflow>
+            <video
+              id="s6-video-kiosk"
+              class="clip"
+              src="assets/video/rec_06_kiosk.mp4"
+              data-start="1.85"
+              data-duration="2.65"
+              data-media-start="0.2"
+              muted
+              playsinline
+            ></video>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const tl = gsap.timeline({ paused: true });
+
+      gsap.set("#s6-h2-a", { opacity: 0, filter: "blur(8px)" });
+      gsap.set("#s6-pill-a", { opacity: 0, scale: 0.9 });
+      gsap.set("#s6-h2-b", { opacity: 0, filter: "blur(8px)" });
+      gsap.set("#s6-pill-b", { opacity: 0, scale: 0.9 });
+      gsap.set("#s6-cam-qr", { scale: 1 });
+      gsap.set("#s6-cam-kiosk", { scale: 1.04 });
+      gsap.set("#s6-layer-kiosk", { clipPath: "circle(0% at 50% 50%)" });
+      gsap.set("#s6-bezel", { scale: 0.95, opacity: 0.7 });
+
+      // Arrival from Scene 5 dip-cut
+      tl.fromTo("#s6-bezel", { scale: 0.95, opacity: 0.7 }, { scale: 1, opacity: 1, duration: 0.28, ease: "expo.out" }, 0);
+
+      // Part A: QR modal opens & camera zooms into the QR center
+      tl.fromTo("#s6-h2-a", { opacity: 0, filter: "blur(8px)" }, { opacity: 1, filter: "blur(0px)", duration: 0.22, ease: "power4.out" }, 0.04);
+      tl.fromTo("#s6-pill-a", { opacity: 0, scale: 0.9 }, { opacity: 1, scale: 1, duration: 0.24, ease: "back.out(1.4)" }, 0.12);
+      tl.fromTo("#s6-cam-qr", { scale: 1 }, { scale: 1.55, duration: 0.85, ease: "power2.in" }, 1.10);
+
+      // Part B: Iris opens from QR center onto Live /display Kiosk payoff!
+      tl.fromTo(
+        "#s6-layer-kiosk",
+        { clipPath: "circle(0% at 50% 50%)" },
+        { clipPath: "circle(100% at 50% 50%)", duration: 0.42, ease: "expo.out" },
+        1.92
+      );
+      tl.fromTo(
+        "#s6-cam-kiosk",
+        { scale: 1.06 },
+        { scale: 1, duration: 0.55, ease: "power3.out" },
+        1.92
+      );
+
+      // Swap claim line cleanly
+      tl.to(["#s6-h2-a", "#s6-pill-a"], { opacity: 0, filter: "blur(6px)", duration: 0.16, ease: "power2.in" }, 1.76);
+      tl.fromTo("#s6-h2-b", { opacity: 0, filter: "blur(8px)" }, { opacity: 1, filter: "blur(0px)", duration: 0.22, ease: "power4.out" }, 1.94);
+      tl.fromTo("#s6-pill-b", { opacity: 0, scale: 0.9 }, { opacity: 1, scale: 1, duration: 0.24, ease: "back.out(1.4)" }, 2.02);
+
+      // Condense at end straight into Scene 7 centered Manifest mark (never disappears to blank!)
+      tl.to("#s6-bezel", { scale: 0.14, y: -35, opacity: 0.85, duration: 0.34, ease: "power3.in" }, 4.16);
+      tl.to(["#s6-h2-b", "#s6-pill-b"], { opacity: 0, filter: "blur(6px)", duration: 0.22, ease: "power2.in" }, 4.16);
+
+      tl.seek(0);
+      window.__timelines = window.__timelines || {};
+      window.__timelines["s6-kiosk-payoff"] = tl;
+    })();
+  </script>
+</template>
