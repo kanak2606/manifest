@@ -20,9 +20,10 @@ Runs seamlessly on **Windows**, **Linux**, and **Android / Termux** with a real-
 
 | Area | Highlights in v2.0.0 |
 |---|---|
-| **Agent (AGY) Telemetry Header** | Compact live top-bar `AGENT` pill (`active/total` · avg `%` left · relative timestamp) opening a multi-account quota popover with Gemini 3.1/3 Pro & Claude/GPT-OSS meters, INR/USD burn estimates, customizable auto-refresh interval (default `1m`), and OAuth account connect/remove (`localhost` + URL paste). |
+| **Multi-Account Agent Fleet** | Connect and monitor multiple Antigravity / Google AI workspaces (`Pro`, `Pro Trial`, `Starter`) side-by-side via local OAuth (`localhost` callback or redirect URL paste) and per-account removal, with separate Gemini 3.1/3 Pro, Claude & GPT-OSS, and 5h meters plus exact reset date & time shown inline. |
+| **Live Current Account Tag & Real-Time % Pill** | Automatically detects which account is actively depleting between scheduled refreshes (`DEPLETING` / `ACTIVE` / `PINNED` badge in the enlarged quota popover + manual pin toggle via `POST /api/agy/active`), surfacing the active account and its live remaining `%` right inside the auto-reloading top-bar `AGENT` pill (`active/total · handle XX%`). |
 | **Agent Cost & Usage Analytics** | Dedicated Analytics v2.0 section tracking weekly tokens (`M`), weekly burn (`₹`/`$`), **persisted cumulative "Total Till Now"** spend across weekly cycles (`agy_pool_cycles`), 7D/14D/30D fleet snapshots (`agy_daily_snapshots`), stacked account bars, capacity & pool donut chart, reset readiness matrix, and sortable per-account ledger. |
-| **Decluttered Workspace Shell** | Left sidebar drawer opens collapsed by default, direct one-click **Grid ↔ List** toggle button (Timeline removed), minimal `● Just now` live sync badge, and a clean top header without redundant branding text. |
+| **Decluttered Workspace Shell** | Focus tile on left & Agent tile on right in the header, closed-by-default left drawer, direct one-click **Grid ↔ List** toggle, minimal `● Just now` live sync badge, and a clean top header without redundant branding text. |
 | **Settings → Integrations** | Dedicated **AGY Integration Stats** switch (enabled by default), configurable auto-refresh cadence (`1–1440m`), and multi-account workspace management inside Settings. |
 
 ---
@@ -46,7 +47,7 @@ flowchart LR
     subgraph Routers["API Routers (notetrace_backend/routers/)"]
         R_NOTES["Second Brain & PKM<br/>notes.py · labels.py · public_notes.py"]
         R_PROD["Productivity & Analytics<br/>habits.py · focus.py · analytics.py"]
-        R_AGY["Agent Telemetry (v2.0)<br/>agy.py · /api/agy/quota · /analytics"]
+        R_AGY["Agent Telemetry (v2.0)<br/>agy.py · /quota · /analytics · /active"]
         R_RT["Real-Time & Sync<br/>display.py (SSE) · sync.py · notify.py"]
         R_EXT["AI, MCP & Backups<br/>mcp.py · ai.py · webhooks.py · full_backup.py"]
     end
@@ -81,7 +82,7 @@ flowchart LR
 
 ## Key Capabilities
 
-- **AI Agent Fleet & Cost Ledger (v2.0):** Live quota aggregation across multiple Antigravity / Google AI workspaces (`/api/agy/quota`), weekly burn & FX conversion (`USD ↔ INR`), cumulative spend persistence across reset boundaries (`/api/agy/analytics`), and visual breakdown charts.
+- **AI Agent Multi-Account Fleet, Live % Pill & Cost Ledger (v2.0):** Live concurrent quota polling across multiple Antigravity / Google AI accounts (`/api/agy/quota`), automatic active/depleting account detection (`DEPLETING` / `ACTIVE` / `PINNED` tag + real-time account percentage in the header pill + `/api/agy/active`), inline exact reset date-time display, weekly burn & FX conversion (`USD ↔ INR`), cumulative spend persistence across reset boundaries (`/api/agy/analytics`), and visual breakdown charts.
 - **Second Brain & PKM:** Markdown notes, `[[Title]]` wikilinks, backlinks, drag-and-drop checklists, freehand drawings, integrated PDF.js viewer, Grid/List quick toggle, and instant **SQLite FTS5** full-text search.
 - **Native MCP Server (`/api/mcp`):** JSON-RPC endpoint (`list_notes`, `get_note`, `create_note`) secured by Personal Access Tokens (`note_pat_*`) for connecting **AI coding assistants and agentic workflows**.
 - **Tasks, Habits & Focus:** Recurring tasks (RRULE), drag-reorderable **habit tracker** with inline **Sandclock countdown**, **Pomodoro / focus timer** synced across devices (`/api/focus`), and **productivity + agent analytics** (`/api/analytics`).
@@ -136,7 +137,7 @@ Sets an `HttpOnly` cookie and issues an HTTP 303 redirect to strip credentials f
 
 ```bash
 python scripts/migrate.py                              # Initialize/verify SQLite + FTS5 schema
-python -m unittest discover -s tests -p "test_*.py"    # Run full test suite (46 tests)
+python -m unittest discover -s tests -p "test_*.py"    # Run full test suite (47 tests)
 python scripts/package_manifest.py                     # Build clean release ZIP
 ./termux/backup.sh                                     # Live SQLite + uploads snapshot (Termux)
 ```
