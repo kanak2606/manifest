@@ -243,6 +243,90 @@ class TestAgyRouter(unittest.TestCase):
                 mod.PROFILES_ROOT = orig_root
                 mod.CLIENT_CACHE_PATH = orig_cache
 
+    def test_agy_depleting_active_account_detection(self):
+        headers = self._auth_headers()
+        execute("DELETE FROM app_config WHERE key = 'agy_active_tracker'")
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tmp_profiles = Path(tmpdir)
+            ws1 = tmp_profiles / "acct_a@gmail.com"
+            ws2 = tmp_profiles / "acct_b@gmail.com"
+            ws1.mkdir()
+            ws2.mkdir()
+
+            mod = agy_router._load_check_module()
+            orig_root = mod.PROFILES_ROOT
+            orig_cache = mod.CLIENT_CACHE_PATH
+            try:
+                mod.PROFILES_ROOT = tmp_profiles
+                mod.CLIENT_CACHE_PATH = tmp_profiles / ".oauth_client.json"
+
+                state = {
+                    "a_pct": 100.0,
+                    "b_pct": 100.0,
+                }
+
+                def fake_check(ws, cid, csec, debug=False):
+                    pct = state["a_pct"] if ws.name == "acct_a@gmail.com" else state["b_pct"]
+                    return {
+                        "workspace": ws.name,
+                        "email": ws.name,
+                        "tier": "Antigravity Starter Quota",
+                        "isPaid": False,
+                        "credits": None,
+                        "quotas": [
+                            {
+                                "group": "Gemini Models",
+                                "bucketId": "gemini-weekly",
+                                "window": "Weekly limit",
+                                "remainingFraction": pct / 100.0,
+                                "percentLeft": pct,
+                                "resetIn": "6d 12h",
+                                "resetAt": "Sun, 13 Dec 04:00 PM",
+                                "resetTime": "2026-12-13T10:30:00Z",
+                                "description": "",
+                            }
+                        ],
+                    }
+
+                with (
+                    patch.object(mod, "get_primary_oauth_pair", return_value=("cid", "csec")),
+                    patch.object(mod, "fetch_usd_to_inr", return_value=(93.0, "test")),
+                    patch.object(mod, "check_workspace_quota", side_effect=fake_check),
+                ):
+                    # Poll 1: baseline 100%/100%
+                    r1 = self.client.get("/api/agy/quota", headers=headers)
+                    self.assertEqual(r1.status_code, 200)
+                    self.assertIsNone(r1.json()["activeAccount"])
+
+                    # Poll 2: acct_b depletes from 100% -> 72%
+                    state["b_pct"] = 72.0
+                    r2 = self.client.get("/api/agy/quota", headers=headers)
+                    self.assertEqual(r2.status_code, 200)
+                    act2 = r2.json()["activeAccount"]
+                    self.assertIsNotNone(act2)
+                    self.assertEqual(act2["workspace"], "acct_b@gmail.com")
+                    self.assertEqual(act2["percentLeft"], 72.0)
+                    self.assertEqual(act2["mode"], "depleting")
+
+                    # Poll 3: user switches to acct_a and acct_a depletes 100% -> 88.5%
+                    state["a_pct"] = 88.5
+                    r3 = self.client.get("/api/agy/quota", headers=headers)
+                    self.assertEqual(r3.status_code, 200)
+                    act3 = r3.json()["activeAccount"]
+                    self.assertEqual(act3["workspace"], "acct_a@gmail.com")
+                    self.assertEqual(act3["percentLeft"], 88.5)
+                    self.assertEqual(act3["mode"], "depleting")
+
+                    # Manual pin endpoint sets active explicitly
+                    pin = self.client.post("/api/agy/active", json={"workspace": "acct_b@gmail.com"}, headers=headers)
+                    self.assertEqual(pin.status_code, 200)
+                    self.assertEqual(pin.json()["activeAccount"]["mode"], "manual")
+                    self.assertEqual(pin.json()["activeAccount"]["percentLeft"], 72.0)
+            finally:
+                mod.PROFILES_ROOT = orig_root
+                mod.CLIENT_CACHE_PATH = orig_cache
+
 
 if __name__ == "__main__":
     unittest.main()

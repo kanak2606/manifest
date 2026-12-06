@@ -1,5 +1,6 @@
 import asyncio
 import importlib.util
+import json
 import shutil
 import threading
 import time
@@ -70,6 +71,167 @@ def _is_weekly_quota(q: Dict[str, Any]) -> bool:
     win = (q.get("window") or "").lower()
     bid = (q.get("bucketId") or "").lower()
     return "weekly" in win or "weekly" in bid
+
+
+def _pick_display_quota(acct: Dict[str, Any], prefer_bucket: Optional[str] = None) -> Optional[Dict[str, Any]]:
+    quotas = acct.get("quotas") or []
+    if not quotas:
+        return None
+    if prefer_bucket:
+        for q in quotas:
+            if q.get("bucketId") == prefer_bucket:
+                return q
+    weekly = [q for q in quotas if _is_weekly_quota(q)]
+    non_zero_weekly = [q for q in weekly if float(q.get("percentLeft") or 0.0) > 0.0]
+    if non_zero_weekly:
+        return min(non_zero_weekly, key=lambda q: float(q.get("percentLeft") or 0.0))
+    if weekly:
+        return weekly[0]
+    return quotas[0]
+
+
+def _build_active_record(acct: Dict[str, Any], q: Optional[Dict[str, Any]], mode: str, detected_at: str) -> Dict[str, Any]:
+    pct = round(float(q.get("percentLeft") or 0.0), 1) if q else 0.0
+    return {
+        "workspace": acct.get("workspace"),
+        "email": acct.get("email") or acct.get("workspace"),
+        "tier": acct.get("tier") or "Free",
+        "bucketId": q.get("bucketId") if q else None,
+        "poolGroup": q.get("group") if q else None,
+        "window": q.get("window") if q else None,
+        "percentLeft": pct,
+        "mode": mode,
+        "detectedAt": detected_at,
+    }
+
+
+def _update_and_get_active_account(accounts: List[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
+    valid_by_ws = {
+        str(a.get("workspace")): a
+        for a in accounts
+        if "error" not in a and a.get("workspace")
+    }
+    now_iso = datetime.now(timezone.utc).isoformat()
+
+    raw_row = query_one("SELECT value FROM app_config WHERE key = 'agy_active_tracker'")
+    state: Dict[str, Any] = {}
+    if raw_row and raw_row.get("value"):
+        try:
+            state = json.loads(raw_row["value"]) or {}
+        except Exception:
+            state = {}
+
+    prev_pools: Dict[str, Dict[str, float]] = state.get("lastPools") or {}
+    prev_active: Optional[Dict[str, Any]] = state.get("active")
+
+    new_pools: Dict[str, Dict[str, float]] = {}
+    best_ws = None
+    best_q = None
+    best_score = -1.0
+
+    for ws, acct in valid_by_ws.items():
+        quotas = acct.get("quotas") or []
+        ws_map: Dict[str, float] = {}
+        ws_prev = prev_pools.get(ws) or {}
+        w_best_q = None
+        w_best_drop = 0.0
+        s_best_q = None
+        s_best_drop = 0.0
+
+        for q in quotas:
+            bid = str(q.get("bucketId") or q.get("group") or "")
+            if not bid:
+                continue
+            cur_pct = float(q.get("percentLeft") or 0.0)
+            ws_map[bid] = cur_pct
+            prev_pct = ws_prev.get(bid)
+            if prev_pct is not None:
+                drop = float(prev_pct) - cur_pct
+                if drop >= 0.05:
+                    if _is_weekly_quota(q):
+                        if drop > w_best_drop:
+                            w_best_drop = drop
+                            w_best_q = q
+                    else:
+                        if drop > s_best_drop:
+                            s_best_drop = drop
+                            s_best_q = q
+
+        new_pools[ws] = ws_map
+        score = w_best_drop * 1.5 + s_best_drop * 0.6
+        if score > 0 and score > best_score:
+            best_score = score
+            best_ws = ws
+            best_q = w_best_q or s_best_q or _pick_display_quota(acct)
+
+    new_active: Optional[Dict[str, Any]] = None
+    if best_ws and best_ws in valid_by_ws:
+        new_active = _build_active_record(valid_by_ws[best_ws], best_q, "depleting", now_iso)
+    elif prev_active and str(prev_active.get("workspace") or "") in valid_by_ws:
+        ws = str(prev_active["workspace"])
+        acct = valid_by_ws[ws]
+        pref_bucket = prev_active.get("bucketId")
+        matched_q = _pick_display_quota(acct, pref_bucket)
+        # If auto-detected previous account just hit 0% and another account is actively partial, switch cleanly
+        if (
+            prev_active.get("mode") != "manual"
+            and matched_q is not None
+            and float(matched_q.get("percentLeft") or 0.0) <= 0.0
+        ):
+            inferred = None
+            inferred_q = None
+            best_rem = 100.0
+            for c_ws, c_acct in valid_by_ws.items():
+                for q in c_acct.get("quotas") or []:
+                    if _is_weekly_quota(q):
+                        p_left = float(q.get("percentLeft") or 0.0)
+                        if 0.0 < p_left < 100.0 and p_left < best_rem:
+                            best_rem = p_left
+                            inferred = c_acct
+                            inferred_q = q
+            if inferred and inferred_q:
+                new_active = _build_active_record(inferred, inferred_q, "inferred", now_iso)
+            else:
+                new_active = _build_active_record(
+                    acct, matched_q, prev_active.get("mode") or "sticky", prev_active.get("detectedAt") or now_iso
+                )
+        else:
+            new_active = _build_active_record(
+                acct, matched_q, prev_active.get("mode") or "sticky", prev_active.get("detectedAt") or now_iso
+            )
+    else:
+        # First-run inference heuristic: partially depleted active weekly pool (<100% and >0%), lowest positive first
+        best_acct = None
+        best_inf_q = None
+        best_rem = 100.0
+        for acct in valid_by_ws.values():
+            for q in acct.get("quotas") or []:
+                if _is_weekly_quota(q):
+                    p_left = float(q.get("percentLeft") or 0.0)
+                    if 0.0 < p_left < 100.0 and p_left < best_rem:
+                        best_rem = p_left
+                        best_acct = acct
+                        best_inf_q = q
+        if best_acct and best_inf_q:
+            new_active = _build_active_record(best_acct, best_inf_q, "inferred", now_iso)
+        else:
+            # Fallback to 5h partially consumed pool if all weekly pools are untouched or exhausted
+            for acct in valid_by_ws.values():
+                for q in acct.get("quotas") or []:
+                    if not _is_weekly_quota(q):
+                        p_left = float(q.get("percentLeft") or 0.0)
+                        if 0.0 < p_left < 100.0:
+                            new_active = _build_active_record(acct, q, "inferred", now_iso)
+                            break
+                if new_active:
+                    break
+
+    with transaction() as conn:
+        conn.execute(
+            "INSERT OR REPLACE INTO app_config (key, value) VALUES ('agy_active_tracker', ?)",
+            (json.dumps({"lastPools": new_pools, "active": new_active}),),
+        )
+    return new_active
 
 
 def _record_agy_usage(payload: Dict[str, Any]) -> None:
@@ -445,6 +607,12 @@ def _fetch_quota_uncached_sync(mod) -> Dict[str, Any]:
         _record_agy_usage(payload)
     except Exception:
         pass
+    try:
+        active_acct = _update_and_get_active_account(results)
+        payload["activeAccount"] = active_acct
+        payload["summary"]["activeAccount"] = active_acct
+    except Exception:
+        payload["activeAccount"] = None
     return payload
 
 
@@ -1007,3 +1175,65 @@ def remove_agy_account(workspace: str, user: Dict[str, Any] = Depends(require_au
 
     shutil.rmtree(target, ignore_errors=False)
     return {"ok": True, "workspace": clean}
+
+
+class ActiveAccountRequest(BaseModel):
+    workspace: Optional[str] = None
+    bucket_id: Optional[str] = None
+
+
+@router.post("/active")
+def set_active_agy_account(
+    req: ActiveAccountRequest,
+    user: Dict[str, Any] = Depends(require_auth),
+):
+    raw_row = query_one("SELECT value FROM app_config WHERE key = 'agy_active_tracker'")
+    state: Dict[str, Any] = {}
+    if raw_row and raw_row.get("value"):
+        try:
+            state = json.loads(raw_row["value"]) or {}
+        except Exception:
+            state = {}
+
+    if not req.workspace:
+        state["active"] = None
+        with transaction() as conn:
+            conn.execute(
+                "INSERT OR REPLACE INTO app_config (key, value) VALUES ('agy_active_tracker', ?)",
+                (json.dumps(state),),
+            )
+        return {"ok": True, "activeAccount": None}
+
+    ws = req.workspace.strip()
+    last_pools = state.get("lastPools") or {}
+    ws_pools = last_pools.get(ws) or {}
+    bucket_id = req.bucket_id
+    pct_left = None
+    if bucket_id and bucket_id in ws_pools:
+        pct_left = float(ws_pools[bucket_id])
+    elif ws_pools:
+        weekly_candidates = [(bid, float(pct)) for bid, pct in ws_pools.items() if "weekly" in bid.lower()]
+        pool_list = weekly_candidates or [(bid, float(pct)) for bid, pct in ws_pools.items()]
+        non_zero = [(b, p) for b, p in pool_list if p > 0.0]
+        chosen = non_zero[0] if non_zero else pool_list[0]
+        bucket_id, pct_left = chosen
+
+    now_iso = datetime.now(timezone.utc).isoformat()
+    active_rec = {
+        "workspace": ws,
+        "email": ws,
+        "tier": "",
+        "bucketId": bucket_id,
+        "poolGroup": None,
+        "window": None,
+        "percentLeft": round(pct_left, 1) if pct_left is not None else 0.0,
+        "mode": "manual",
+        "detectedAt": now_iso,
+    }
+    state["active"] = active_rec
+    with transaction() as conn:
+        conn.execute(
+            "INSERT OR REPLACE INTO app_config (key, value) VALUES ('agy_active_tracker', ?)",
+            (json.dumps(state),),
+        )
+    return {"ok": True, "activeAccount": active_rec}
