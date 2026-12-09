@@ -3,12 +3,12 @@
    so a browser downloads only the scripts the page actually needs.
    Regenerate with scripts/fetch-fonts.mjs. */
 
-/* Material Symbols Rounded: the icon font, all weights in one variable file */
+/* Material Symbols Rounded: the icon font (wght 400, GRAD 0, opsz 24, variable FILL 0..1) */
 @font-face {
   font-family: 'Material Symbols Rounded';
   font-style: normal;
-  font-weight: 100 700;
-  font-display: swap;
+  font-weight: 400;
+  font-display: block;
   src: url(./material-symbols-rounded.woff2) format('woff2');
 }
 

@@ -1,11 +1,19 @@
+import mimetypes
 import os
 import time
+
+# Ensure modern web font/module MIME types are registered on all OSes (e.g. Windows)
+mimetypes.add_type("font/woff2", ".woff2")
+mimetypes.add_type("font/woff", ".woff")
+mimetypes.add_type("application/manifest+json", ".webmanifest")
+mimetypes.add_type("application/javascript", ".mjs")
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Dict, List, Optional
 
 from fastapi import FastAPI, HTTPException, Request, Response, status
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
@@ -62,7 +70,8 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(title="Manifest", version="2.0.0", lifespan=lifespan)
 
-# CORS
+# CORS & GZip compression (Starlette skips text/event-stream, woff2, images, audio, zip)
+app.add_middleware(GZipMiddleware, minimum_size=500, compresslevel=6)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
@@ -153,12 +162,36 @@ app.include_router(analytics.router)
 app.include_router(network.router)
 app.include_router(agy.router)
 
+class CachedStaticFiles(StaticFiles):
+    """StaticFiles with explicit Cache-Control headers for instant repeat loads."""
+
+    def __init__(self, *args, cache_control: str, **kwargs):
+        super().__init__(*args, **kwargs)
+        self._cache_control = cache_control
+
+    async def get_response(self, path: str, scope):
+        resp = await super().get_response(path, scope)
+        if resp.status_code == 200:
+            if path.endswith(".css") and path.rsplit("/", 1)[-1] == "fonts.css":
+                resp.headers["Cache-Control"] = "public, max-age=300, must-revalidate"
+            else:
+                resp.headers["Cache-Control"] = self._cache_control
+        return resp
+
+
 # Mount frontend assets directories if static exists
 if os.path.exists(STATIC_DIR):
-    for sub in ("assets", "fonts", "icons", "pdfjs", "audio"):
+    _STATIC_CACHE_POLICIES = {
+        "assets": "public, max-age=31536000, immutable",
+        "fonts": "public, max-age=604800",
+        "icons": "public, max-age=604800",
+        "pdfjs": "public, max-age=604800",
+        "audio": "public, max-age=604800",
+    }
+    for sub, cache_policy in _STATIC_CACHE_POLICIES.items():
         sub_p = os.path.join(STATIC_DIR, sub)
         if os.path.exists(sub_p):
-            app.mount(f"/{sub}", StaticFiles(directory=sub_p), name=sub)
+            app.mount(f"/{sub}", CachedStaticFiles(directory=sub_p, cache_control=cache_policy), name=sub)
 
 # Rate limiting for auto-login: max 5 failed attempts per client IP per 60 seconds
 _auto_login_failures: Dict[str, List[float]] = {}
