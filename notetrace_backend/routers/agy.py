@@ -673,6 +673,7 @@ def _fetch_quota_uncached_sync(mod) -> Dict[str, Any]:
             "remainingUsd": rem_usd_mid,
             "remainingInr": rem_inr_mid,
             "avgPercentLeft": avg_pct_left,
+            "avgPercentUsed": round(max(0.0, min(100.0, 100.0 - avg_pct_left)), 1),
         },
         "fetchedAt": datetime.now(timezone.utc).isoformat(),
     }
