@@ -581,6 +581,12 @@ def _fetch_quota_uncached_sync(mod) -> Dict[str, Any]:
                 "estTokensMLow": 0.0,
                 "estTokensM": 0.0,
                 "estTokensMHigh": 0.0,
+                "remTokensMLow": 0.0,
+                "remTokensM": 0.0,
+                "remTokensMHigh": 0.0,
+                "fullWeekTokensMLow": 0.0,
+                "fullWeekTokensM": 0.0,
+                "fullWeekTokensMHigh": 0.0,
                 "estUsdLow": 0.0,
                 "estUsd": 0.0,
                 "estUsdHigh": 0.0,
@@ -591,8 +597,12 @@ def _fetch_quota_uncached_sync(mod) -> Dict[str, Any]:
                 "fullWeekUsd": 0.0,
                 "fullWeekUsdHigh": 0.0,
                 "fullWeekInr": 0.0,
+                "remainingUsdLow": 0.0,
                 "remainingUsd": 0.0,
+                "remainingUsdHigh": 0.0,
+                "remainingInrLow": 0.0,
                 "remainingInr": 0.0,
+                "remainingInrHigh": 0.0,
                 "avgPercentLeft": 0.0,
             },
             "fetchedAt": datetime.now(timezone.utc).isoformat(),
@@ -615,6 +625,13 @@ def _fetch_quota_uncached_sync(mod) -> Dict[str, Any]:
     tot_tok_low = round(sum(r["usage"]["estTokensMLow"] for r in valid_results), 1)
     tot_tok_mid = round(sum(r["usage"]["estTokensM"] for r in valid_results), 1)
     tot_tok_high = round(sum(r["usage"]["estTokensMHigh"] for r in valid_results), 1)
+    rem_tok_low = round(sum(r["usage"].get("remTokensMLow", 0.0) for r in valid_results), 1)
+    rem_tok_mid = round(sum(r["usage"].get("remTokensM", 0.0) for r in valid_results), 1)
+    rem_tok_high = round(sum(r["usage"].get("remTokensMHigh", 0.0) for r in valid_results), 1)
+    full_tok_low = round(sum(r["usage"].get("fullWeekTokensMLow", 0.0) for r in valid_results), 1)
+    full_tok_mid = round(sum(r["usage"].get("fullWeekTokensM", 0.0) for r in valid_results), 1)
+    full_tok_high = round(sum(r["usage"].get("fullWeekTokensMHigh", 0.0) for r in valid_results), 1)
+
     tot_usd_low = round(sum(r["usage"]["estUsdLow"] for r in valid_results), 2)
     tot_usd_mid = round(sum(r["usage"]["estUsd"] for r in valid_results), 2)
     tot_usd_high = round(sum(r["usage"]["estUsdHigh"] for r in valid_results), 2)
@@ -626,8 +643,13 @@ def _fetch_quota_uncached_sync(mod) -> Dict[str, Any]:
     full_usd_mid = round(sum(r["usage"]["fullWeekUsd"] for r in valid_results), 2)
     full_usd_high = round(sum(r["usage"]["fullWeekUsdHigh"] for r in valid_results), 2)
     full_inr_mid = round(full_usd_mid * usd_to_inr, 2)
-    rem_usd_mid = round(max(0.0, full_usd_mid - tot_usd_mid), 2)
-    rem_inr_mid = round(max(0.0, full_inr_mid - tot_inr_mid), 2)
+
+    rem_usd_low = round(sum(r["usage"].get("remUsdLow", max(0.0, r["usage"]["fullWeekUsdLow"] - r["usage"]["estUsdLow"])) for r in valid_results), 2)
+    rem_usd_mid = round(sum(r["usage"].get("remUsd", max(0.0, r["usage"]["fullWeekUsd"] - r["usage"]["estUsd"])) for r in valid_results), 2)
+    rem_usd_high = round(sum(r["usage"].get("remUsdHigh", max(0.0, r["usage"]["fullWeekUsdHigh"] - r["usage"]["estUsdHigh"])) for r in valid_results), 2)
+    rem_inr_low = round(rem_usd_low * usd_to_inr, 2)
+    rem_inr_mid = round(rem_usd_mid * usd_to_inr, 2)
+    rem_inr_high = round(rem_usd_high * usd_to_inr, 2)
 
     exhausted_accts = sum(
         1
@@ -660,6 +682,12 @@ def _fetch_quota_uncached_sync(mod) -> Dict[str, Any]:
             "estTokensMLow": tot_tok_low,
             "estTokensM": tot_tok_mid,
             "estTokensMHigh": tot_tok_high,
+            "remTokensMLow": rem_tok_low,
+            "remTokensM": rem_tok_mid,
+            "remTokensMHigh": rem_tok_high,
+            "fullWeekTokensMLow": full_tok_low,
+            "fullWeekTokensM": full_tok_mid,
+            "fullWeekTokensMHigh": full_tok_high,
             "estUsdLow": tot_usd_low,
             "estUsd": tot_usd_mid,
             "estUsdHigh": tot_usd_high,
@@ -670,8 +698,12 @@ def _fetch_quota_uncached_sync(mod) -> Dict[str, Any]:
             "fullWeekUsd": full_usd_mid,
             "fullWeekUsdHigh": full_usd_high,
             "fullWeekInr": full_inr_mid,
+            "remainingUsdLow": rem_usd_low,
             "remainingUsd": rem_usd_mid,
+            "remainingUsdHigh": rem_usd_high,
+            "remainingInrLow": rem_inr_low,
             "remainingInr": rem_inr_mid,
+            "remainingInrHigh": rem_inr_high,
             "avgPercentLeft": avg_pct_left,
             "avgPercentUsed": round(max(0.0, min(100.0, 100.0 - avg_pct_left)), 1),
         },
@@ -720,8 +752,8 @@ def _build_agy_analytics_sync(days: int = 30) -> Dict[str, Any]:
     by_ws_history = {r["workspace"]: r for r in cycle_rows}
 
     pool_totals: Dict[str, Dict[str, Any]] = {
-        "gemini": {"key": "gemini", "label": "Gemini 3.1 / 3 Pro", "usedUsd": 0.0, "usedInr": 0.0, "tokensM": 0.0, "fullWeekUsd": 0.0, "percentLeftSum": 0.0, "poolCount": 0, "exhaustedPools": 0},
-        "claude": {"key": "claude", "label": "Claude & GPT-OSS", "usedUsd": 0.0, "usedInr": 0.0, "tokensM": 0.0, "fullWeekUsd": 0.0, "percentLeftSum": 0.0, "poolCount": 0, "exhaustedPools": 0},
+        "gemini": {"key": "gemini", "label": "Gemini 3.1 / 3 Pro", "usedUsd": 0.0, "usedInr": 0.0, "remUsd": 0.0, "remInr": 0.0, "tokensM": 0.0, "remTokensM": 0.0, "fullTokensM": 0.0, "fullWeekUsd": 0.0, "percentLeftSum": 0.0, "poolCount": 0, "exhaustedPools": 0},
+        "claude": {"key": "claude", "label": "Claude & GPT-OSS", "usedUsd": 0.0, "usedInr": 0.0, "remUsd": 0.0, "remInr": 0.0, "tokensM": 0.0, "remTokensM": 0.0, "fullTokensM": 0.0, "fullWeekUsd": 0.0, "percentLeftSum": 0.0, "poolCount": 0, "exhaustedPools": 0},
     }
     tier_counts: Dict[str, int] = {}
     account_analytics: List[Dict[str, Any]] = []
@@ -739,9 +771,13 @@ def _build_agy_analytics_sync(days: int = 30) -> Dict[str, Any]:
         claude_q = None
         five_h_q = None
         gem_used_usd = 0.0
+        gem_rem_usd = 0.0
         gem_tok = 0.0
+        gem_rem_tok = 0.0
         claude_used_usd = 0.0
+        claude_rem_usd = 0.0
         claude_tok = 0.0
+        claude_rem_tok = 0.0
         next_reset_in = None
         next_reset_at = None
 
@@ -756,30 +792,44 @@ def _build_agy_analytics_sync(days: int = 30) -> Dict[str, Any]:
                 tok_val = float(q.get("estTokensM") or 0.0)
                 pct_used = float(q.get("usedPercent") or 0.0)
                 pct_left = float(q.get("percentLeft") or 0.0)
+                full_q_usd = float(q.get("fullUsd") or 0.0)
+                if full_q_usd <= 0.0:
+                    if pct_used > 0.5:
+                        full_q_usd = usd_val / (pct_used / 100.0)
+                    else:
+                        est_acct_cap = float(usage.get("fullWeekUsd") or 0.0)
+                        if est_acct_cap > 0:
+                            full_q_usd = est_acct_cap / 2.0
+                rem_q_usd = float(q.get("remUsd") if q.get("remUsd") is not None else max(0.0, full_q_usd - usd_val))
+                rem_q_inr = float(q.get("remInr") if q.get("remInr") is not None else rem_q_usd * usd_to_inr)
+                rem_q_tok = float(q.get("remTokensM") or 0.0)
+                full_q_tok = float(q.get("fullTokensM") or (tok_val + rem_q_tok))
 
                 target_pool["usedUsd"] += usd_val
                 target_pool["usedInr"] += inr_val
+                target_pool["remUsd"] += rem_q_usd
+                target_pool["remInr"] += rem_q_inr
                 target_pool["tokensM"] += tok_val
+                target_pool["remTokensM"] += rem_q_tok
+                target_pool["fullTokensM"] += full_q_tok
                 target_pool["poolCount"] += 1
                 if pct_left <= 0.0:
                     target_pool["exhaustedPools"] += 1
                 target_pool["percentLeftSum"] += pct_left
-                if pct_used > 0.5:
-                    target_pool["fullWeekUsd"] += usd_val / (pct_used / 100.0)
-                else:
-                    # Infer full cap proportionally from tier default cap ($11.96 Free, $47.90 Pro) divided across 2 pools
-                    est_acct_cap = float(usage.get("fullWeekUsd") or 0.0)
-                    if est_acct_cap > 0:
-                        target_pool["fullWeekUsd"] += est_acct_cap / 2.0
+                target_pool["fullWeekUsd"] += full_q_usd
 
                 if is_gem:
                     gem_q = q
                     gem_used_usd += usd_val
+                    gem_rem_usd += rem_q_usd
                     gem_tok += tok_val
+                    gem_rem_tok += rem_q_tok
                 else:
                     claude_q = q
                     claude_used_usd += usd_val
+                    claude_rem_usd += rem_q_usd
                     claude_tok += tok_val
+                    claude_rem_tok += rem_q_tok
 
                 if not next_reset_in and q.get("resetIn"):
                     next_reset_in = q.get("resetIn")
@@ -829,15 +879,23 @@ def _build_agy_analytics_sync(days: int = 30) -> Dict[str, Any]:
                 "lastSeenAt": hist.get("last_seen_at"),
                 "fullWeekUsd": round(full_week_usd, 2),
                 "fullWeekInr": full_week_inr,
+                "fullWeekTokensM": round(float(usage.get("fullWeekTokensM") or 0.0), 2),
                 "remainingUsd": rem_usd,
                 "remainingInr": rem_inr,
+                "remainingTokensMLow": round(float(usage.get("remTokensMLow") or 0.0), 2),
+                "remainingTokensM": round(float(usage.get("remTokensM") or 0.0), 2),
+                "remainingTokensMHigh": round(float(usage.get("remTokensMHigh") or 0.0), 2),
                 "geminiLeftPct": float(gem_q.get("percentLeft")) if gem_q else None,
                 "geminiUsedUsd": round(gem_used_usd, 2),
+                "geminiRemUsd": round(gem_rem_usd, 2),
                 "geminiTokensM": round(gem_tok, 2),
+                "geminiRemTokensM": round(gem_rem_tok, 2),
                 "geminiResetIn": gem_q.get("resetIn") if gem_q else None,
                 "claudeLeftPct": float(claude_q.get("percentLeft")) if claude_q else None,
                 "claudeUsedUsd": round(claude_used_usd, 2),
+                "claudeRemUsd": round(claude_rem_usd, 2),
                 "claudeTokensM": round(claude_tok, 2),
+                "claudeRemTokensM": round(claude_rem_tok, 2),
                 "claudeResetIn": claude_q.get("resetIn") if claude_q else None,
                 "fiveHourLeftPct": float(five_h_q.get("percentLeft")) if five_h_q else None,
                 "fiveHourResetIn": five_h_q.get("resetIn") if five_h_q else None,
@@ -875,15 +933,23 @@ def _build_agy_analytics_sync(days: int = 30) -> Dict[str, Any]:
                 "lastSeenAt": hist.get("last_seen_at"),
                 "fullWeekUsd": 0.0,
                 "fullWeekInr": 0.0,
+                "fullWeekTokensM": 0.0,
                 "remainingUsd": 0.0,
                 "remainingInr": 0.0,
+                "remainingTokensMLow": 0.0,
+                "remainingTokensM": 0.0,
+                "remainingTokensMHigh": 0.0,
                 "geminiLeftPct": None,
                 "geminiUsedUsd": 0.0,
+                "geminiRemUsd": 0.0,
                 "geminiTokensM": 0.0,
+                "geminiRemTokensM": 0.0,
                 "geminiResetIn": None,
                 "claudeLeftPct": None,
                 "claudeUsedUsd": 0.0,
+                "claudeRemUsd": 0.0,
                 "claudeTokensM": 0.0,
+                "claudeRemTokensM": 0.0,
                 "claudeResetIn": None,
                 "fiveHourLeftPct": None,
                 "fiveHourResetIn": None,
@@ -911,11 +977,17 @@ def _build_agy_analytics_sync(days: int = 30) -> Dict[str, Any]:
                 "label": p["label"],
                 "usedUsd": round(p["usedUsd"], 2),
                 "usedInr": round(p["usedInr"], 2),
+                "remUsd": round(p["remUsd"], 2),
+                "remInr": round(p["remInr"], 2),
                 "tokensM": round(p["tokensM"], 2),
+                "remTokensM": round(p["remTokensM"], 2),
+                "fullTokensM": round(p["fullTokensM"], 2),
                 "fullWeekUsd": round(p["fullWeekUsd"], 2),
+                "fullWeekInr": round(p["fullWeekUsd"] * usd_to_inr, 2),
                 "avgPercentLeft": avg_left,
                 "avgPercentUsed": round(max(0.0, 100.0 - avg_left), 1) if p["poolCount"] else 0.0,
                 "poolCount": p["poolCount"],
+                "activePools": max(0, p["poolCount"] - p["exhaustedPools"]),
                 "exhaustedPools": p["exhaustedPools"],
             }
         )

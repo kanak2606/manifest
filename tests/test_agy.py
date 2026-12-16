@@ -103,6 +103,10 @@ class TestAgyRouter(unittest.TestCase):
                     self.assertEqual(body["summary"]["exhaustedCount"], 1)
                     self.assertEqual(body["summary"]["usdToInr"], 93.0)
                     self.assertGreater(body["summary"]["estUsd"], 0)
+                    self.assertGreater(body["summary"]["remainingUsd"], 0)
+                    self.assertGreater(body["summary"]["remTokensM"], 0)
+                    self.assertGreater(body["summary"]["fullWeekTokensM"], body["summary"]["remTokensM"])
+                    self.assertEqual(body["summary"]["avgPercentLeft"], 37.5)
                     self.assertIn("fetchedAt", body)
 
                 # Path traversal must be rejected

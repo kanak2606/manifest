@@ -1062,7 +1062,10 @@ def enrich_account_usage(res: dict, usd_to_inr: float) -> None:
 
     usd_low_sum = usd_mid_sum = usd_high_sum = 0.0
     tok_low_sum = tok_mid_sum = tok_high_sum = 0.0
+    rem_usd_low_sum = rem_usd_mid_sum = rem_usd_high_sum = 0.0
+    rem_tok_low_sum = rem_tok_mid_sum = rem_tok_high_sum = 0.0
     full_usd_low = full_usd_mid = full_usd_high = 0.0
+    full_tok_low = full_tok_mid = full_tok_high = 0.0
     weekly_count = 0
     weekly_exhausted = 0
 
@@ -1078,6 +1081,9 @@ def enrich_account_usage(res: dict, usd_to_inr: float) -> None:
             q["estTokensM"] = None
             q["estUsd"] = None
             q["estInr"] = None
+            q["remTokensM"] = None
+            q["remUsd"] = None
+            q["remInr"] = None
             continue
 
         weekly_count += 1
@@ -1098,17 +1104,43 @@ def enrich_account_usage(res: dict, usd_to_inr: float) -> None:
         est_tok_mid = used_frac * t_mid
         est_tok_high = used_frac * t_high
 
+        rem_usd_low = frac_left * u_low
+        rem_usd_mid = frac_left * u_mid
+        rem_usd_high = frac_left * u_high
+
+        rem_tok_low = frac_left * t_low
+        rem_tok_mid = frac_left * t_mid
+        rem_tok_high = frac_left * t_high
+
         q["estTokensMLow"] = round(est_tok_low, 1)
         q["estTokensM"] = round(est_tok_mid, 1)
         q["estTokensMHigh"] = round(est_tok_high, 1)
+
+        q["remTokensMLow"] = round(rem_tok_low, 1)
+        q["remTokensM"] = round(rem_tok_mid, 1)
+        q["remTokensMHigh"] = round(rem_tok_high, 1)
+
+        q["fullTokensMLow"] = round(t_low, 1)
+        q["fullTokensM"] = round(t_mid, 1)
+        q["fullTokensMHigh"] = round(t_high, 1)
 
         q["estUsdLow"] = round(est_usd_low, 2)
         q["estUsd"] = round(est_usd_mid, 2)
         q["estUsdHigh"] = round(est_usd_high, 2)
 
+        q["remUsdLow"] = round(rem_usd_low, 2)
+        q["remUsd"] = round(rem_usd_mid, 2)
+        q["remUsdHigh"] = round(rem_usd_high, 2)
+        q["fullUsd"] = round(u_mid, 2)
+
         q["estInrLow"] = round(est_usd_low * usd_to_inr, 2)
         q["estInr"] = round(est_usd_mid * usd_to_inr, 2)
         q["estInrHigh"] = round(est_usd_high * usd_to_inr, 2)
+
+        q["remInrLow"] = round(rem_usd_low * usd_to_inr, 2)
+        q["remInr"] = round(rem_usd_mid * usd_to_inr, 2)
+        q["remInrHigh"] = round(rem_usd_high * usd_to_inr, 2)
+        q["fullInr"] = round(u_mid * usd_to_inr, 2)
 
         usd_low_sum += est_usd_low
         usd_mid_sum += est_usd_mid
@@ -1118,9 +1150,21 @@ def enrich_account_usage(res: dict, usd_to_inr: float) -> None:
         tok_mid_sum += est_tok_mid
         tok_high_sum += est_tok_high
 
+        rem_usd_low_sum += rem_usd_low
+        rem_usd_mid_sum += rem_usd_mid
+        rem_usd_high_sum += rem_usd_high
+
+        rem_tok_low_sum += rem_tok_low
+        rem_tok_mid_sum += rem_tok_mid
+        rem_tok_high_sum += rem_tok_high
+
         full_usd_low += u_low
         full_usd_mid += u_mid
         full_usd_high += u_high
+
+        full_tok_low += t_low
+        full_tok_mid += t_mid
+        full_tok_high += t_high
 
     res["usage"] = {
         "usdToInr": usd_to_inr,
@@ -1129,15 +1173,28 @@ def enrich_account_usage(res: dict, usd_to_inr: float) -> None:
         "estTokensMLow": round(tok_low_sum, 1),
         "estTokensM": round(tok_mid_sum, 1),
         "estTokensMHigh": round(tok_high_sum, 1),
+        "remTokensMLow": round(rem_tok_low_sum, 1),
+        "remTokensM": round(rem_tok_mid_sum, 1),
+        "remTokensMHigh": round(rem_tok_high_sum, 1),
+        "fullWeekTokensMLow": round(full_tok_low, 1),
+        "fullWeekTokensM": round(full_tok_mid, 1),
+        "fullWeekTokensMHigh": round(full_tok_high, 1),
         "estUsdLow": round(usd_low_sum, 2),
         "estUsd": round(usd_mid_sum, 2),
         "estUsdHigh": round(usd_high_sum, 2),
+        "remUsdLow": round(rem_usd_low_sum, 2),
+        "remUsd": round(rem_usd_mid_sum, 2),
+        "remUsdHigh": round(rem_usd_high_sum, 2),
         "estInrLow": round(usd_low_sum * usd_to_inr, 2),
         "estInr": round(usd_mid_sum * usd_to_inr, 2),
         "estInrHigh": round(usd_high_sum * usd_to_inr, 2),
+        "remInrLow": round(rem_usd_low_sum * usd_to_inr, 2),
+        "remInr": round(rem_usd_mid_sum * usd_to_inr, 2),
+        "remInrHigh": round(rem_usd_high_sum * usd_to_inr, 2),
         "fullWeekUsdLow": round(full_usd_low, 2),
         "fullWeekUsd": round(full_usd_mid, 2),
         "fullWeekUsdHigh": round(full_usd_high, 2),
+        "fullWeekInr": round(full_usd_mid * usd_to_inr, 2),
     }
 
 
